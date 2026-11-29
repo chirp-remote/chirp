@@ -763,9 +763,11 @@ container:
 
 From outside, `turnutils_stunclient relay.usechirp.app` prints the address it
 was seen from. A relayed allocation needs a credential from the relay, so
-checking TURN from outside takes one; the TURN checks proposed in
-[`status-page-proposal.md`](status-page-proposal.md), *Conformance*, are not
-built yet.
+checking TURN from outside takes one. The TURN checks of
+[`status-page-proposal.md`](status-page-proposal.md), *Conformance*, exist in
+`status.CheckTURN`: it allocates with a credential of its own, waits past its
+expiry, and expects the allocation to keep relaying. The status service does
+not run it yet, because TURN members join the list in that proposal's phase 3.
 
 When two Chirps use TURN, they both relay through this coturn, so it sends to
 its own public address: the node's gateway must allow that hairpin.
