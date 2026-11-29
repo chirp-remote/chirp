@@ -4,7 +4,7 @@ go 1.26.11
 
 require github.com/google/uuid v1.6.0
 
-require github.com/gorilla/websocket v1.5.3
+require github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
 
 require (
 	github.com/barahn/remotekit v0.8.2-0.20261122042846-e912dc64a57d
