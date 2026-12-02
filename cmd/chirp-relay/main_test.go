@@ -116,11 +116,11 @@ func TestSocketModeMustBeAnOctalPermission(t *testing.T) {
 }
 
 func TestClientIPHeaderAcceptsOnlyKnownHeaders(t *testing.T) {
-	for in, want := range map[string]string{
-		"": "", "X-Forwarded-For": "", "cf-connecting-ip": "Cf-Connecting-Ip", " CF-Connecting-IP ": "Cf-Connecting-Ip", "True-Client-IP": "True-Client-Ip",
+	for _, c := range []struct{ in, want string }{
+		{"", ""}, {"X-Forwarded-For", ""}, {"cf-connecting-ip", "Cf-Connecting-Ip"}, {" CF-Connecting-IP ", "Cf-Connecting-Ip"}, {"True-Client-IP", "True-Client-Ip"},
 	} {
-		if got, err := clientIPHeader(in); err != nil || got != want {
-			t.Errorf("clientIPHeader(%q) = %q, %v; want %q", in, got, err, want)
+		if got, err := clientIPHeader(c.in); err != nil || got != c.want {
+			t.Errorf("clientIPHeader(%q) = %q, %v; want %q", c.in, got, err, c.want)
 		}
 	}
 	if _, err := clientIPHeader("Host"); err == nil {
