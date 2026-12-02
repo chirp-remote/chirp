@@ -4,11 +4,13 @@
 package signalling
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha1" // #nosec G505 -- coturn's use-auth-secret checks HMAC-SHA1
 	"encoding/base64"
 	"encoding/hex"
+	"log"
 	"net/http"
 	"strconv"
 	"sync"
@@ -29,13 +31,26 @@ const (
 	DefaultTURNPerHour = 8
 )
 
-// TURN hands out short-lived credentials for a TURN server that checks them
-// with coturn's use-auth-secret, under a secret only it and the relay hold.
-// Only an owner asks, for itself and for the controller it lets in, so a
-// lookup -- or a guess -- yields nothing to relay with.
+// TURNProvider mints one short-lived credential for a TURN service. TURN asks
+// it twice for a session, once for each end, and keeps the rate limit that
+// bounds how many an owner can ask for.
+type TURNProvider interface {
+	Issue(ctx context.Context) (TURNCredential, error)
+}
+
+// TURN hands out short-lived credentials for a TURN server. By default it is a
+// server that checks them with coturn's use-auth-secret, under a secret only
+// it and the relay hold (Secret and URLs); with Provider set, the credentials
+// come from that service instead (CloudflareTURN). Only an owner asks, for
+// itself and for the controller it lets in, so a lookup -- or a guess --
+// yields nothing to relay with.
 type TURN struct {
 	Secret string
 	URLs   []string
+
+	// Provider, when set, mints the credentials, and Secret and URLs are not
+	// used.
+	Provider TURNProvider
 
 	// Lifetime and PerHour default to DefaultTURNLifetime and
 	// DefaultTURNPerHour when zero.
@@ -48,16 +63,16 @@ type TURN struct {
 	issued map[rendezvous.PeerID][]time.Time
 }
 
-type turnCredential struct {
+type TURNCredential struct {
 	URLs       []string `json:"urls"`
 	Username   string   `json:"username"`
 	Credential string   `json:"credential"`
 	ExpiresIn  int      `json:"expires_in"`
 }
 
-type turnCredentials struct {
-	Owner      turnCredential `json:"owner"`
-	Controller turnCredential `json:"controller"`
+type TURNCredentialPair struct {
+	Owner      TURNCredential `json:"owner"`
+	Controller TURNCredential `json:"controller"`
 }
 
 func (t *TURN) lifetime() time.Duration {
@@ -121,20 +136,28 @@ func within(times []time.Time, since time.Time) []time.Time {
 // take remotekit's webrtc.GenerateEphemeralTURNCredentials, which would bring
 // all of pion into the relay. The ID is random rather than the peer ID, so the
 // TURN server's records cannot tie an allocation to a registration.
-func (t *TURN) credential() (turnCredential, error) {
+func (t *TURN) credential() (TURNCredential, error) {
 	id := make([]byte, 8)
 	if _, err := rand.Read(id); err != nil {
-		return turnCredential{}, err
+		return TURNCredential{}, err
 	}
 	user := strconv.FormatInt(t.clock().Add(t.lifetime()).Unix(), 10) + ":" + hex.EncodeToString(id)
 	mac := hmac.New(sha1.New, []byte(t.Secret))
 	_, _ = mac.Write([]byte(user))
-	return turnCredential{
+	return TURNCredential{
 		URLs:       t.URLs,
 		Username:   user,
 		Credential: base64.StdEncoding.EncodeToString(mac.Sum(nil)),
 		ExpiresIn:  int(t.lifetime().Seconds()),
 	}, nil
+}
+
+// issue mints one credential from the provider, or from the shared secret.
+func (t *TURN) issue(ctx context.Context) (TURNCredential, error) {
+	if t.Provider != nil {
+		return t.Provider.Issue(ctx)
+	}
+	return t.credential()
 }
 
 // issueTURN gives a registered owner two credentials: its own, and the one it
@@ -150,15 +173,22 @@ func (s *Server) issueTURN(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "too many TURN credentials for this Chirp, try again later")
 		return
 	}
-	owner, err := s.TURN.credential()
+	owner, err := s.TURN.issue(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.turnUnavailable(w, err)
 		return
 	}
-	controller, err := s.TURN.credential()
+	controller, err := s.TURN.issue(r.Context())
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal error")
+		s.turnUnavailable(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, turnCredentials{Owner: owner, Controller: controller})
+	writeJSON(w, http.StatusOK, TURNCredentialPair{Owner: owner, Controller: controller})
+}
+
+// turnUnavailable answers an owner when the TURN service gave no credential.
+// The error is the provider's own and never holds its key.
+func (s *Server) turnUnavailable(w http.ResponseWriter, err error) {
+	log.Printf("chirp/signalling: TURN credentials: %v", err)
+	writeError(w, http.StatusBadGateway, "TURN is unavailable, try again later")
 }
