@@ -42,7 +42,7 @@ const (
 	defaultMask    = %q
 )
 `, sealed, mask)
-	if err := os.WriteFile(*write, []byte(src), 0o644); err != nil { // #nosec G306 -- source file
+	if err := os.WriteFile(*write, []byte(src), 0o600); err != nil {
 		log.Fatal(err)
 	}
 }
