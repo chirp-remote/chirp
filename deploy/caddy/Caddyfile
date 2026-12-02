@@ -25,6 +25,18 @@
 # Client addresses are dropped as well, so the log keeps no record of who
 # looked a code or link up (docs/relay.md, "Logs").
 {
+	# A client that opens a connection and drips a header, or a body, holds a
+	# goroutine and a descriptor for as long as it likes. Header size and the time
+	# to send the headers are bounded here, before the request reaches the relay.
+	# read_body and write are left out on purpose: they would also apply to the
+	# WebSocket the owner holds open for as long as Chirp runs.
+	servers {
+		max_header_size 16KB
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
 	log default {
 		output stderr
 		format filter {
