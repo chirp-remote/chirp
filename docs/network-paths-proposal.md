@@ -27,7 +27,7 @@ questions are answered.
 
 ### Why it is off
 
-Fabrintek's coturn runs `stun-only`. A TURN credential built into every
+The default network's coturn runs `stun-only`. A TURN credential built into every
 binary would let anyone who unpacks one relay through the node
 ([`stun-turn.md`](stun-turn.md), *Credentials*). So two Chirps do not
 connect today when one is behind a symmetric or carrier-grade NAT and the
@@ -68,8 +68,8 @@ The answer, for each:
 
 ```json
 {
-  "urls": ["turn:relay.usechirp.app:3478?transport=udp",
-           "turn:relay.usechirp.app:3478?transport=tcp"],
+  "urls": ["turn:turn.example.org:3478?transport=udp",
+           "turn:turn.example.org:3478?transport=tcp"],
   "username": "1793500000:3f9c1a7e",
   "credential": "…",
   "expires_in": 300
@@ -137,7 +137,7 @@ remotekit cannot do yet (open question 1).
 the node key; coturn's `static-auth-secret` holds the same value. A relay
 without it answers `404` on the TURN route.
 
-### Fabrintek's node
+### The default network's node
 
 `deploy/coturn/turnserver.conf` drops `stun-only` and gains
 `use-auth-secret`, the quotas above and a narrow relay range, so gateway NATs
@@ -411,11 +411,11 @@ capacity, which the relays provide.
   a volunteer costs a click, and a bound for each would hand an attacker one
   budget per click.
 - **Reached by address and port, known by its key.** A desktop has no domain
-  or certificate, which joining asks of a node today
+  or certificate, which a node needs today
   ([`joining-the-network.md`](joining-the-network.md)). Requests are already
   sealed to the node's key, so a volunteer needs none for what it carries.
-- **Consent that says what is published.** The list is public and signed,
-  so a volunteer's home address is in it.
+- **Consent that says what is published.** The list is signed and handed to
+  every Chirp, so a volunteer's home address is in it.
 
 None of this is designed yet. Open questions 4 to 8 are what stands between
 this section and a step in the order of work.
