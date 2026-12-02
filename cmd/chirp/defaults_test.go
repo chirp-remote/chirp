@@ -68,26 +68,41 @@ func TestBuiltChirpDoesNotHoldTheDefaultAddressAsText(t *testing.T) {
 		t.Fatalf("go run seal: %v", err)
 	}
 	for name, ldflags := range map[string]string{
-		"a build with its own key": "-s -w " + strings.TrimSpace(string(flags)),
-		"a build without one":      "-s -w",
+		"a build with its own mask": "-s -w " + strings.TrimSpace(string(flags)),
+		"a build without one":       "-s -w",
 	} {
 		t.Run(name, func(t *testing.T) {
-			bin := filepath.Join(t.TempDir(), "chirp")
-			if out, err := exec.Command("go", "build", "-trimpath", "-ldflags", ldflags, "-o", bin, ".").CombinedOutput(); err != nil {
-				t.Fatalf("go build: %v\n%s", err, out)
-			}
-			raw, err := os.ReadFile(bin)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, text := range []string{front.Name, "api.usechirp", "https://api."} {
-				if bytes.Contains(raw, []byte(text)) {
-					t.Errorf("the binary holds %q", text)
-				}
-			}
-			if out, err := exec.Command("strings", bin).Output(); err == nil && strings.Contains(string(out), front.Name) {
-				t.Errorf("strings finds %q in the binary", front.Name)
+			bin := buildChirp(t, ldflags)
+			for _, text := range findIn(t, bin, front.Name, "api.usechirp", "https://api.") {
+				t.Errorf("the binary holds %q", text)
 			}
 		})
 	}
+}
+
+func buildChirp(t *testing.T, ldflags string) string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "chirp")
+	if out, err := exec.Command("go", "build", "-trimpath", "-ldflags", ldflags, "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("go build: %v\n%s", err, out)
+	}
+	return bin
+}
+
+// findIn returns which of texts the file at path holds, by a byte search and,
+// where the tool exists, by strings.
+func findIn(t *testing.T, path string, texts ...string) []string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listing, _ := exec.Command("strings", path).Output()
+	var found []string
+	for _, text := range texts {
+		if bytes.Contains(raw, []byte(text)) || bytes.Contains(listing, []byte(text)) {
+			found = append(found, text)
+		}
+	}
+	return found
 }
