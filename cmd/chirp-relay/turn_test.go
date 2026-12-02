@@ -86,8 +86,11 @@ func TestCloudflareTURNReadsItsKeyFromAFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if turn == nil || turn.Provider == nil || turn.Secret != "" {
-		t.Fatalf("turn = %+v, want a provider and no shared secret", turn)
+	if turn.Provider == nil {
+		t.Error("no provider")
+	}
+	if turn.Secret != "" {
+		t.Error("a shared secret was set")
 	}
 }
 
