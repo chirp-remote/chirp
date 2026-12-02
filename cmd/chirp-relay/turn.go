@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,9 +40,9 @@ func turnConfig(secretFile, urlList string) (*signalling.TURN, error) {
 	return &signalling.TURN{Secret: secret, URLs: urls}, nil
 }
 
-// cloudflareSecretEnv holds the TURN key's secret for a relay whose service
+// cloudflareKeyEnv holds the TURN key's secret for a relay whose service
 // manager passes secrets in the environment; a file is preferred.
-const cloudflareSecretEnv = "CHIRP_RELAY_CLOUDFLARE_TURN_SECRET"
+const cloudflareKeyEnv = "CHIRP_RELAY_CLOUDFLARE_TURN_SECRET"
 
 // loadTURN picks the TURN service the flags set up: a coturn that shares a
 // secret with the relay, or a Cloudflare Realtime TURN key. Both is a mistake.
@@ -67,8 +68,8 @@ func loadTURN(f relayFlags, getenv func(string) string) (*signalling.TURN, error
 // key ID is given. The key's secret comes from a file only its owner can read,
 // or from the environment; it is not a flag, which other users can see.
 func cloudflareTURNConfig(keyID, secretFile string, ttl time.Duration, getenv func(string) string) (*signalling.TURN, error) {
-	env := strings.TrimSpace(getenv(cloudflareSecretEnv))
-	if keyID == "" && secretFile == "" && env == "" {
+	env := strings.TrimSpace(getenv(cloudflareKeyEnv))
+	if !cloudflareRequested(keyID, secretFile, env) {
 		return nil, nil
 	}
 	if keyID == "" {
@@ -85,6 +86,11 @@ func cloudflareTURNConfig(keyID, secretFile string, ttl time.Duration, getenv fu
 	return &signalling.TURN{Provider: provider}, nil
 }
 
+// cloudflareRequested reports whether any Cloudflare TURN setting is given.
+func cloudflareRequested(settings ...string) bool {
+	return slices.ContainsFunc(settings, func(s string) bool { return s != "" })
+}
+
 // cloudflareSecret reads the key's secret from its file, or else the
 // environment.
 func cloudflareSecret(file, env string) (string, error) {
@@ -96,7 +102,7 @@ func cloudflareSecret(file, env string) (string, error) {
 		return secret, nil
 	}
 	if env == "" {
-		return "", fmt.Errorf("-cloudflare-turn-key-id needs the key's secret in -cloudflare-turn-secret-file or %s", cloudflareSecretEnv)
+		return "", fmt.Errorf("-cloudflare-turn-key-id needs the key's secret in -cloudflare-turn-secret-file or %s", cloudflareKeyEnv)
 	}
 	return env, nil
 }

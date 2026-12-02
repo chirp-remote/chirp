@@ -147,7 +147,7 @@ func parseFlags() relayFlags {
 	flag.StringVar(&f.cloudflareKeyID, "cloudflare-turn-key-id", os.Getenv("CHIRP_RELAY_CLOUDFLARE_TURN_KEY_ID"),
 		"the ID of a Cloudflare Realtime TURN key: owners then get TURN credentials made with it, instead of from coturn")
 	flag.StringVar(&f.cloudflareSecret, "cloudflare-turn-secret-file", os.Getenv("CHIRP_RELAY_CLOUDFLARE_TURN_SECRET_FILE"),
-		"the file, mode 600, holding that key's secret (or set "+cloudflareSecretEnv+")")
+		"the file, mode 600, holding that key's secret (or set "+cloudflareKeyEnv+")")
 	flag.DurationVar(&f.turnTTL, "turn-ttl", 0, "how long a Cloudflare TURN credential lasts (default "+signalling.DefaultCloudflareTTL.String()+")")
 	flag.Parse()
 	return f
