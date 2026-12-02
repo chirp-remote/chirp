@@ -74,14 +74,31 @@ These are consequences of the model, stated so nobody has to rediscover them:
   single-use, but the link itself mints again until it stops being valid. Every
   connection it creates still needs user 2's consent. A link lives only while
   its sharer's Chirp runs, and can be revoked — see Decisions, below.
-- **Today the relay is trusted; before any public relay it must not be.** A
-  relay that sees the codes it routes by could impersonate either end. That is
-  acceptable for a relay its users run or trust themselves, which is what the
-  first runnable Chirp ships with. It is not acceptable for a public service
-  run for strangers, so no public relay is offered on that model. Decision 5
-  removes the trust: a secret part of the code that the network never sees,
-  and a password-authenticated key exchange (PAKE) over it that binds the two
-  ends.
+- **Who must be trusted depends on the mode.** In relay mode the relay routes
+  by the whole code, so whoever operates it is a party to the session: use one
+  you run or trust. In Nostr mode (decision 5) the secret part of the code never
+  reaches any server and a password-authenticated key exchange (PAKE) over it
+  binds the two ends, so neither the lookup server nor the Nostr relays are
+  trusted with the session.
+
+### Threat model
+
+Who Chirp is built to defend against, in terms of what each party can learn or
+do. The mechanisms are in Decisions, below.
+
+| Party | What it must not get | What holds it |
+| --- | --- | --- |
+| A stranger who tries codes | control of a machine | a one-time code, the per-origin throttle, and consent on the owner's own screen |
+| Someone who sends a link to a stranger | control of the machine of whoever pastes it | the person who pastes is the one who controls, never the one controlled |
+| A network observer | the content of a session | end-to-end encryption of signalling and media |
+| The operator of a relay or lookup server | the secret part of a code, in Nostr mode | the PAKE, over digits the server never sees |
+| Whoever serves the website or the download | a personalised or altered binary | one byte-identical release per version, checkable against its published hash and signature |
+| A machine that hosts a session | anything the owner did not approve | consent per session, a session bar, the clipboard off until switched on |
+
+What stays outside the model is stated where it applies: a computer that is
+already compromised, and an owner who approves a prompt they were told to
+approve. How to report a weakness is in
+[SECURITY.md](https://github.com/chirp-remote/chirp/blob/main/SECURITY.md).
 
 ## Decisions
 
@@ -174,10 +191,8 @@ Decided by the maintainer:
      exists today also remains, for anyone who prefers a single server they
      trust.
    - **The order of work.** The first runnable Chirp ships with today's relay
-     and six-digit codes, for a relay its users trust. The blind design is the
-     next milestone, and it must be in place before Chirp offers a public
-     relay to anyone. Changing the code format then is accepted: Chirp is
-     pre-1.0.
+     and six-digit codes. The blind design is the next milestone. Changing the
+     code format then is accepted: Chirp is pre-1.0.
 
 6. **Chirp's domain is `usechirp.app`.** It was registered on 2026-10-10.
    It carries the website, and the page a link opens is part of it, so the
@@ -264,8 +279,7 @@ consent prompt and the binary are Chirp's. The proposed split is in
 ## What the code does today
 
 The session layer and the signalling relay implement this model, through a
-relay that sees the codes (the trusted arrangement decision 5 replaces before
-any public relay): a running Chirp registers and gets its code and link,
+relay that sees the codes (the arrangement decision 5 replaces): a running Chirp registers and gets its code and link,
 whoever redeems the code opens a session to control it, and consent is asked
 of the owner over its own socket. It also offers the lookup that decision 5
 reduces the public server to: an owner registers how it can be reached over
