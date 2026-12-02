@@ -110,17 +110,24 @@ func TestCloudflareTURNIsOffWithoutItsSettings(t *testing.T) {
 	}
 }
 
-func TestCloudflareTURNNeedsBothTheKeyIDAndItsSecret(t *testing.T) {
+func TestCloudflareTURNNeedsItsSecretWithTheKeyID(t *testing.T) {
 	if _, err := cloudflareTURNConfig("2b9c5ee75e3a45f034f2a9d688661035", "", 0, noEnv); err == nil {
 		t.Error("a key ID without its secret was accepted")
 	}
+}
+
+func TestCloudflareTURNNeedsItsKeyIDWithTheSecret(t *testing.T) {
 	if _, err := cloudflareTURNConfig("", secretFile(t, "s", 0o600), 0, noEnv); err == nil {
 		t.Error("a secret without its key ID was accepted")
 	}
-	if runtime.GOOS != "windows" {
-		if _, err := cloudflareTURNConfig("abc", secretFile(t, "s", 0o644), 0, noEnv); err == nil {
-			t.Error("a secret file others can read was accepted")
-		}
+}
+
+func TestCloudflareTURNRefusesASecretFileOthersCanRead(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no Unix permissions")
+	}
+	if _, err := cloudflareTURNConfig("abc", secretFile(t, "s", 0o644), 0, noEnv); err == nil {
+		t.Error("a secret file others can read was accepted")
 	}
 }
 

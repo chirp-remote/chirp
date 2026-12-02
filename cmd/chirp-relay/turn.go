@@ -74,21 +74,31 @@ func cloudflareTURNConfig(keyID, secretFile string, ttl time.Duration, getenv fu
 	if keyID == "" {
 		return nil, errors.New("a Cloudflare TURN secret needs -cloudflare-turn-key-id")
 	}
-	secret := env
-	if secretFile != "" {
-		var err error
-		if secret, err = readSecret(secretFile); err != nil {
-			return nil, fmt.Errorf("-cloudflare-turn-secret-file: %w", err)
-		}
-	}
-	if secret == "" {
-		return nil, fmt.Errorf("-cloudflare-turn-key-id needs the key's secret in -cloudflare-turn-secret-file or %s", cloudflareSecretEnv)
+	secret, err := cloudflareSecret(secretFile, env)
+	if err != nil {
+		return nil, err
 	}
 	provider, err := signalling.NewCloudflareTURN(keyID, secret, ttl)
 	if err != nil {
 		return nil, fmt.Errorf("-cloudflare-turn-key-id: %w", err)
 	}
 	return &signalling.TURN{Provider: provider}, nil
+}
+
+// cloudflareSecret reads the key's secret from its file, or else the
+// environment.
+func cloudflareSecret(file, env string) (string, error) {
+	if file != "" {
+		secret, err := readSecret(file)
+		if err != nil {
+			return "", fmt.Errorf("-cloudflare-turn-secret-file: %w", err)
+		}
+		return secret, nil
+	}
+	if env == "" {
+		return "", fmt.Errorf("-cloudflare-turn-key-id needs the key's secret in -cloudflare-turn-secret-file or %s", cloudflareSecretEnv)
+	}
+	return env, nil
 }
 
 func readSecret(path string) (string, error) {
