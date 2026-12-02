@@ -67,7 +67,7 @@
   "Someone wants to control this computer": "Alguém quer controlar este computador",
   "Something Chirp doesn't know: %s": "Algo que o Chirp não conhece: %s",
   "Something went wrong. Try again.": "Algo deu errado. Tente de novo.",
-  "Start Chirp with -relay and the address of a Chirp server, or set CHIRP_RELAY. Without either, Chirp uses relay.usechirp.app.": "Abra o Chirp com -relay e o endereço de um servidor do Chirp, ou defina CHIRP_RELAY. Sem nenhum dos dois, o Chirp usa relay.usechirp.app.",
+  "Start Chirp with -relay and the address of a Chirp server, or set CHIRP_RELAY. Without either, Chirp uses its default server.": "Abra o Chirp com -relay e o endereço de um servidor do Chirp, ou defina CHIRP_RELAY. Sem nenhum dos dois, o Chirp usa o servidor padrão.",
   "Starting": "Iniciando",
   "Taken back": "Retirada",
   "Text pasted into this computer by %s.": "Texto colado neste computador por %s.",
