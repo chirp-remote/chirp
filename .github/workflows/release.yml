@@ -67,7 +67,8 @@ jobs:
       - name: Build
         run: |
           mkdir -p dist
-          CGO_ENABLED=1 go build -trimpath -ldflags='-s -w' -o dist/chirp-linux-amd64 ./cmd/chirp
+          front="$(go run ./internal/front/seal)"
+          CGO_ENABLED=1 go build -trimpath -ldflags="-s -w $front" -o dist/chirp-linux-amd64 ./cmd/chirp
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOARCH=$arch go build -trimpath -ldflags='-s -w' -o "dist/chirp-relay-linux-$arch" ./cmd/chirp-relay
           done
@@ -118,7 +119,8 @@ jobs:
           CGO_ENABLED: 1
         run: |
           mkdir -p dist
-          go build -trimpath -ldflags='-s -w -H windowsgui' -o dist/chirp-windows-amd64.exe ./cmd/chirp
+          front="$(go run ./internal/front/seal)"
+          go build -trimpath -ldflags="-s -w -H windowsgui $front" -o dist/chirp-windows-amd64.exe ./cmd/chirp
 
       - name: Vulnerability Check (govulncheck -mode=binary)
         shell: bash
@@ -161,8 +163,9 @@ jobs:
           CGO_ENABLED: 1
         run: |
           mkdir -p build dist
-          GOARCH=amd64 CC='clang -arch x86_64' go build -trimpath -ldflags='-s -w' -o build/chirp-amd64 ./cmd/chirp
-          GOARCH=arm64 CC='clang -arch arm64' go build -trimpath -ldflags='-s -w' -o build/chirp-arm64 ./cmd/chirp
+          front="$(go run ./internal/front/seal)"
+          GOARCH=amd64 CC='clang -arch x86_64' go build -trimpath -ldflags="-s -w $front" -o build/chirp-amd64 ./cmd/chirp
+          GOARCH=arm64 CC='clang -arch arm64' go build -trimpath -ldflags="-s -w $front" -o build/chirp-arm64 ./cmd/chirp
           lipo -create -output build/chirp-universal build/chirp-amd64 build/chirp-arm64
           lipo -info build/chirp-universal
           vtool -show-build build/chirp-universal | grep minos
