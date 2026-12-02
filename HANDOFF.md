@@ -408,8 +408,8 @@ cmd/chirp/internal/warm/ the Warm look (barahn/chirp#53): Fyne theme, tokens,
 cmd/chirp-relay/        serves signalling.Server, for a self-hosted relay or a
                         public node (-mode private|public, -node-key), with a
                         Unix socket, /healthz, -healthcheck, -trusted-proxies
-cmd/chirp-status/       serves status.Service, probing the public network's
-                        servers and answering /v1/servers and /healthz
+cmd/chirp-status/       serves status.Service, the monitor, answering
+                        /v1/servers and /healthz
 node/                   a public node's ed25519 identity key (LoadOrCreateKey)
                         and /.well-known/chirp-node handler (docs/status-page-proposal.md)
 session/consent.go      ConsentDecision, DefaultPermissions
@@ -421,8 +421,8 @@ signalling/lookup.go    the lookup's HTTP endpoints (§4.6)
 signalling/relay.go     the relay's own chirp.* messages
 signalling/http.go      HTTP + WebSocket surface (§4.5; LookupOnly in public mode)
 signalling/clientip.go  ForwardedFor: Server.ClientIP behind trusted proxies
-status/                 the public network's server registry, 30 s prober,
-                        SQLite store, uptime rolls and HTTP API
+status/                 the server registry, the prober, SQLite store,
+                        uptime rolls and HTTP API
 deploy/                 running the relay and status service: container image,
                         Podman Quadlet, systemd, Caddy, Proxmox LXC (docs/relay.md)
 ```
@@ -461,23 +461,19 @@ one does not fail, it hangs until the test binary is killed.
 
 ### 4.2 PIN redemption throttling — IMPLEMENTED (now remotekit's `rendezvous`)
 
-> Since §4.5 the limiter is remotekit's; Chirp supplies the values (5 per 10
-> minutes). `LookupCode`, `ConnectClient` and `GetSessionByCode` no longer
-> exist. The rules below hold unchanged — they are the ones `rendezvous`
-> implements.
+> Since §4.5 the limiter is remotekit's; Chirp supplies the values.
+> `LookupCode`, `ConnectClient` and `GetSessionByCode` no longer exist. The
+> rules below hold unchanged — they are the ones `rendezvous` implements.
 
-Redemption is now throttled per origin: `DefaultMaxRedemptionFailures` (5)
-failures per `DefaultRedemptionWindow` (10 minutes), tunable via
-`SetRedemptionLimit`.
+Redemption is metered per origin, tunable via `SetRedemptionLimit`. The
+values are in the code, not here.
 
 **Note the shape, because the obvious reading of `CONTRIBUTING.md` is wrong.**
 Its example commit message says "expire a PIN after three failed redemptions",
 but in Chirp the PIN *is* the credential — there is no second secret to get
 wrong, so a failed redemption is a guess that hit no live session at all.
-Counting failures per session would defend nothing, because the guesses an
-attacker makes while sweeping the keyspace belong to no session. The cap is
-therefore per caller, which is what bounds how much of the 900,000-code space
-one origin can sweep per window.
+Counting failures per session would defend nothing. The meter is therefore per
+caller.
 
 Consequences to know about:
 
@@ -490,11 +486,9 @@ Consequences to know about:
   empty origin would make the defence opt-out. The signalling server derives
   the origin from the connection; behind a reverse proxy set
   `Server.ClientIP`, or every user shares the proxy's budget.
-- **An IPv6 origin is its /64**, IPv4 its address (IPv4-mapped addresses
-  unmapped first). `session` derives it from whatever address it is handed,
-  for the throttle and both per-origin caps, so every `Server.ClientIP` gets
-  it; `ClientInfo.RemoteIP` keeps the full address. Without it one IPv6 home
-  or VPS had 2^64 budgets.
+- **An IPv6 origin is grouped by its network prefix**, not its full address.
+  `session` derives the origin from whatever address it is handed, so every
+  `Server.ClientIP` gets it; `ClientInfo.RemoteIP` keeps the full address.
 - A throttled origin is refused even when its next guess is a live code.
 - Malformed codes count, so probing has no unmetered channel.
 - The limiter's records are reaped alongside expired sessions.
@@ -515,18 +509,10 @@ Three bugs were reported on 2026-10-14, each with its issue; two are open:
 
 Four items that used to be listed here no longer apply.
 
-**Branch protection and code scanning are on** (barahn/chirp#17). Making the
-repository public is what turned them on: while it was private on GitHub's
-free plan, `GET /repos/barahn/chirp/rulesets` answered the maintainer's own
-account with `403 Upgrade to GitHub Pro or make this repository public`, and
-CodeQL and dependency review needed GitHub Advanced Security
-(barahn/chirp#1). The repository variable `CODE_SCANNING` is `true`, so CodeQL
-and dependency review run and are enforced (`docs/devsecops.md`). The two
-rulesets active on GitHub are the two files in `.github/rulesets/`: *main
-protected*, requiring linear history, rebase merges and the five checks, and
-*release tags protected*, which refuses deleting, moving or force-pushing a
-`v*` tag. The reasoning, and why `develop` went after v0.3.0, are in
-`docs/branching.md`.
+**Branch protection and code scanning are on** (barahn/chirp#17): the two
+rulesets in `.github/rulesets/` (*main protected* and *release tags
+protected*), and CodeQL and dependency review (`docs/devsecops.md`,
+`docs/branching.md`).
 
 The other three: the `Session` mutex
 carries no `json:"-"` tag any more. `CreateSession`'s retry loop went to
@@ -539,9 +525,9 @@ every waiter (barahn/chirp#18).
 
 The `signalling` package integrates directly with the session layer's security controls:
 
-- **Enforced endpoint rate-limiting.** Every code-keyed endpoint — `GET /api/sessions/{code}`,
-  `POST .../consent`, and `/ws?code=` — goes through `LookupCode`, ensuring any
-  excessive failed origin attempts receive `429`.
+- **Enforced endpoint metering.** Every code-keyed endpoint — `GET /api/sessions/{code}`,
+  `POST .../consent`, and `/ws?code=` — goes through `LookupCode`, so failed
+  attempts are metered per origin.
 - **State machine consent validation.** `SubmitConsent` strictly enforces state machine
   invariants, requiring `consent_requested` before any decision can be recorded.
 
@@ -597,7 +583,7 @@ in `v0.2.0`; the pin is in §5.5) and imports only `rendezvous` and
    `DELETE /api/peers/{peer}` on exit releases its codes and link and ends its
    session. A Chirp that exits without `DELETE` is released the same way by
    the reaper once its owner socket has been closed (or never opened) for
-   `DefaultPeerGrace`, 2 minutes (barahn/chirp#37).
+   `DefaultPeerGrace` (barahn/chirp#37).
 2. Another Chirp types the code: `POST /api/redeem {code, name}` → session, or
    uses the link: `POST /api/links/{token}/sessions {name}` mints a single-use
    code and redeems it in one step. Both are metered per origin from one
@@ -650,7 +636,7 @@ routing digits; the four secret ones are the owner's Chirp's own (§4.8).
 **Known limits:**
 
 - **One controller per owner at a time.** Deliberate for now.
-- **A peer away from its owner socket for 2 minutes is released**
+- **A peer away from its owner socket past the grace period is released**
   (maintainer decision, `DefaultPeerGrace`, tunable with `SetPeerGrace`;
   barahn/chirp#37). `serveOwner` reports the socket opening and closing
   (`OwnerAttached`, `OwnerDetached`), and the reaper, every 10 s, releases a
@@ -659,24 +645,14 @@ routing digits; the four secret ones are the owner's Chirp's own (§4.8).
   released while attached; one released meanwhile gets its socket closed. A
   link therefore stops working at most grace + 10 s after its Chirp vanishes
   (decision 1). `Reap` runs a pass on demand.
-- **At most 30 open sessions per controller origin** (maintainer decision,
-  `DefaultMaxSessionsPerOrigin`, tunable with `SetMaxSessionsPerOrigin`). A
-  session counts until it ends, is denied, or its undecided deadline passes.
-  The check runs before the code is consumed, so a refused redemption (`429`)
-  leaves the owner's code usable. Behind `Server.ClientIP` the same caveats as
-  the throttle apply: a NAT shares the 30.
-- **At most 30 registered peers with a live code per origin** (maintainer
-  decision, `DefaultMaxPeersPerOrigin`, tunable with `SetMaxPeersPerOrigin`;
-  barahn/chirp#14). Every registration holds a code, so without a cap one
-  origin could exhaust the 900,000-code space (`rendezvous.ErrExhausted` →
-  `503`) and make random guesses likelier to hit. The 31st `POST /api/peers`
-  gets `429`. The cap counts live codes, not registrations: a Chirp that exits
-  without `DELETE` gives its place back when its code expires, ten minutes
-  later. Replacing a lapsed code in `GET /api/peers/{peer}` takes a place
-  again and gets `429` over the cap; otherwise an origin could register to the
-  cap, let the codes lapse, register more and revive them all. Such a peer
-  still exists, keeps its owner socket and its link. The origin is the same
-  `Server.ClientIP` as the throttle, with the same NAT caveat.
+- **Open sessions and registered peers are capped per controller origin**
+  (maintainer decision, `DefaultMaxSessionsPerOrigin` and
+  `DefaultMaxPeersPerOrigin`, tunable with `SetMaxSessionsPerOrigin` and
+  `SetMaxPeersPerOrigin`; barahn/chirp#14). A session counts until it ends, is
+  denied, or its undecided deadline passes; a refused redemption leaves the
+  owner's code usable. The caps count live codes, not registrations. Behind
+  `Server.ClientIP` the same caveat as the throttle applies: a NAT shares
+  them.
 - Controller identity is self-asserted by design (`docs/product-model.md`).
 
 ### 4.7 Signalling over Nostr relays: the carrier half of decision 5 (barahn/chirp#43)
@@ -726,8 +702,7 @@ relays:
   the owner listens again under a new key and registers it, and a session in
   progress ends. **NIP-42 auth** (barahn/remotekit#71) is not supported, so
   relays that require it cannot be used.
-- **No default relay list.** `-nostr` must be given; there is no public
-  network yet (decision 5).
+- **No default relay list.** `-nostr` must be given.
 - **The key lives for a registration**, not for one session: it changes with
   every new code asked for (and after a session, which asks for one), and
   when the relays drop.
@@ -760,14 +735,13 @@ barahn/remotekit#96. The link carries its own four after a dot
    window says the last four digits don't match, and the owner's says the
    same as it shows the code that replaced the spent one.
 4. **Guessing is bounded.** A code is spent by the lookup and its secret by
-   one PAKE, so each guess costs a code, metered per origin by the server.
-   The link mints codes, so its secret could otherwise be guessed one attempt
-   at a time: after `maxLinkFailures` (3) failed or abandoned PAKEs through
-   it, the owner gives the link up with the code, as *New code* does. A PAKE
-   left unconfirmed for `nostrPakeFor` (20 s) counts as failed.
-5. **The trusted relay path is unchanged:** it has no PAKE and no signed
-   viewers. A Chirp without `-nostr` given a ten-digit code uses its six
-   routing digits.
+   one PAKE, so each guess costs a code. The link mints codes, so the owner
+   also gives a link up, with its code, after a few failed or abandoned PAKEs
+   through it (`maxLinkFailures`); a PAKE left unconfirmed for `nostrPakeFor`
+   counts as failed.
+5. **The relay path is unchanged:** it has no PAKE and no signed viewers, so
+   the relay is trusted with the session (`docs/product-model.md`). A Chirp
+   without `-nostr` given a ten-digit code uses its six routing digits.
 
 **Known limits:** remotekit is pinned at the merge of barahn/remotekit#107
 (a pseudo-version past `v0.6.0`, which predates `pake`) until the next
@@ -905,78 +879,53 @@ worth closing before it merges:
   care, but the technician viewer and the agent must agree, and today only
   prose says they will.
 
-**The finding that matters most.** remotekit ships
-`webrtc/signed.go`: a signed `SignalMessage` — ed25519, domain-separated
-canonical bytes (length-prefixed, not JSON, so a browser can reproduce them),
-bounded lifetime, clock-skew tolerance and a replay-blocking `NonceCache`.
-Signing is opt-in and the fields are `omitempty`, so adopting it breaks no
-existing receiver.
+**Trust and signing.** remotekit ships `webrtc/signed.go`: a signed
+`SignalMessage` — ed25519, domain-separated canonical bytes (length-prefixed,
+not JSON, so a browser can reproduce them), bounded lifetime, clock-skew
+tolerance and a replay-blocking `NonceCache`. Signing is opt-in and the fields
+are `omitempty`, so adopting it breaks no existing receiver. Read
+`remotekit/docs/decentralised-signalling.md` for why it exists: signing at the
+endpoints makes the carrier a transport rather than a trusted component.
 
-Read `remotekit/docs/decentralised-signalling.md` for why it exists: a
-signalling server is a man-in-the-middle with total power over a session, and
-signing at the endpoints is what demotes the carrier from *trusted component*
-to *transport*. That bears directly on one of Chirp's three design
-commitments — "any hosted service is a convenience, never a requirement". A
-hosted Chirp relay that the endpoints cannot verify around is not a
-convenience; it is the trusted third party the commitment says it must not be.
+**The design commitment is narrower than "no trusted relay".** It says: anyone
+may run their own relay, and a hosted service is a convenience, never a
+requirement. Self-hosting satisfies it. A relay its users run or trust is
+trusted, openly, as in every mainstream remote-support tool. What the design
+adds is a mode in which the carrier need not be trusted (decision 5,
+`docs/product-model.md`, barahn/chirp#19, 2026-10-08): the server only maps a
+code's six-digit routing part to the owner's session key and relays
+(barahn/chirp#42), signalling goes over Nostr relays through remotekit's
+`signal/nostr` (barahn/chirp#43), and a PAKE over the code's four-digit secret
+binds the two ends (barahn/chirp#21). barahn/chirp#7's "every Chirp is a node"
+was not adopted: Nostr relays already give a carrier that sees nothing,
+without a node network to design.
 
-**Is an untrusted relay required? No — correcting an earlier version of this
-section.** It argued that a hosted relay the endpoints cannot verify around is
-"the trusted third party the design commitment rules out". The commitment says
-something narrower: *anyone may run their own relay; a hosted service is a
-convenience, never a requirement.* Self-hosting satisfies it. A self-hosted
-relay sits on the controlling user's side, whom the controlled user already
-trusts with their machine, and anyone unwilling to trust a hosted relay runs
-their own. Barahn works the same way, as does every mainstream remote-support
-tool. So a relay its users run or trust is trusted, openly. A public relay
-run for strangers is the case the commitment does not cover, and for it what
-follows is **required**, not optional: see the decision below.
+**Signing is necessary, not sufficient.** A signature proves a message came
+from the holder of a key; it removes trust in the carrier only if each end
+already knows the other's key by a route the carrier does not control. Barahn
+has that route: keys are pinned at enrolment. Chirp has no enrolment, since two
+people meet for the first time, so the keys need a binding that does not
+travel through the carrier.
 
-> **Decided (barahn/chirp#19, 2026-10-08): not for the first runnable Chirp,
-> yes before any public relay** (`docs/product-model.md`, decision 5). The
-> MVP ships with this trusted relay. Before Chirp offers a public one, the
-> public server becomes blind: a lookup that maps a code's six-digit routing
-> part to the owner's session key and relays (barahn/chirp#42), signalling
-> over Nostr relays through remotekit's `signal/nostr` (barahn/chirp#43), and
-> a PAKE over the code's four-digit secret (barahn/chirp#21). All three are in
-> the *Blind public network* milestone. barahn/chirp#7's "every Chirp is a
-> node" was not adopted: Nostr relays already give a carrier that sees
-> nothing, without a node network to design.
-
-**Correction: signing is necessary, not sufficient.** An earlier version of
-this section said remotekit "already has the parts". It does not. A signature
-proves a message came from the holder of a key; it removes trust in the relay
-only if each end already knows the other's key by a route the relay does not
-control. Barahn has that route — an agent generates a keypair at enrolment and
-the key is pinned then. Chirp has no enrolment. Technician and helped person
-meet for the first time, and if their public keys travel through the relay, a
-malicious relay substitutes its own and signs everything itself: every
-signature verifies, and proves nothing.
-
-**What binds the keys is a PAKE over a secret the relay never sees.** A
+**What binds the keys is a PAKE over a secret the carrier never sees.** A
 password-authenticated key exchange lets two parties who share a short secret
-agree on a key such that an impersonator gets exactly one guess per attempt,
-learns nothing it can test offline, and fails visibly. That key then
-authenticates each end's signing key, and remotekit's `signed.go` — with its
-`NonceCache` — carries every signal after that. This is the shape
-magic-wormhole uses for the same first-contact problem.
+agree on a key such that an impersonator gets one guess per attempt, learns
+nothing it can test offline, and fails visibly. That key then authenticates
+each end's signing key, and remotekit's `signed.go` — with its `NonceCache` —
+carries every signal after that. This is the shape magic-wormhole uses for the
+same first-contact problem.
 
-**The hard constraint: today the relay sees the whole PIN.** The agent joins
-with `/ws?code=`, and the relay routes by that code. A relay that knows the
-secret runs the PAKE with both ends and is the man in the middle again.
-Hashing the code does not help — 900,000 values invert instantly. So an
-untrusted relay requires **splitting the code** into a routing part the relay
-sees and a secret part used only in the PAKE and never sent to the relay.
-magic-wormhole's codes are exactly that: a nameplate for routing, words for the
-secret. For Chirp it means the code a technician reads aloud gets longer, or
-its six digits are divided — a product decision, not an implementation detail.
+**The code is split.** A secret the carrier never sees means the code cannot
+be routed by in full: it has a routing part the lookup sees and a secret part
+used only in the PAKE. magic-wormhole's codes are exactly that: a nameplate for
+routing, words for the secret. For Chirp the code a technician reads aloud gets
+longer — a product decision, not an implementation detail.
 
 The plan, with what decision 5 settled:
 
 1. **The code format — decided: 6 + 4 digits**, read as `482-913-5071`. Six
    for routing, which the lookup sees; four for the secret, which nothing
-   but the two people ever sees. A relay in the middle gets one guess in
-   10,000 per attempt, and a failed PAKE is visible to both ends.
+   but the two people ever sees. A failed PAKE is visible to both ends.
 2. **Choose the PAKE — done** (barahn/chirp#21, §4.8). None of the three
    below passed review against draft-irtf-cfrg-cpace-21 (barahn/remotekit#96),
    so CPace was assembled on gtank/ristretto255 and checked against the
@@ -1135,7 +1084,7 @@ may become):
 
 - **v0.1.0** (barahn/chirp#2, barahn/chirp#3):
   - the deadlock (§4.1) and redemption throttling (§4.2);
-  - the signalling server with its two security holes closed (§4.4);
+  - the signalling server with its consent and metering checks (§4.4);
   - the CI branch integrated into `develop`, then the integration branch:
     `ci.yml` ran there, and CodeQL, gitleaks, dependency review, SBOM and
     Dependabot came in, with the code-scanning pair gated as §4.3 describes.
@@ -1143,7 +1092,7 @@ may become):
   - remotekit's `rendezvous` adopted and the session direction inverted
     (§4.5), with remotekit pinned at `v0.3.0`;
   - the per-origin caps on sessions and registered peers, and the release of
-    peers away from their socket for 2 minutes (§4.5);
+    peers away from their socket (§4.5);
   - the blind lookup (§4.6) and the consent-waiter and lazy-expiry fixes;
   - Go 1.26.6 as the minimum;
   - decisions 4 and 5 in `docs/product-model.md`, with §5.5 and §5.6.
@@ -1160,8 +1109,7 @@ may become):
     part (§4.8);
   - the relay's deploy files, for a Proxmox LXC container, Podman or
     systemd (`docs/relay.md`);
-  - usechirp.app on GitHub Pages, behind Cloudflare's headers
-    (`docs/devsecops.md`).
+  - usechirp.app on GitHub Pages (`docs/devsecops.md`).
 
   The GitHub Release carries the notes, and the SBOM workflow attached its
   output to it.
@@ -1169,8 +1117,7 @@ may become):
   - first release binaries for Windows and Linux (`chirp-windows-amd64.exe`,
     `chirp-linux-amd64`, `chirp-relay-linux-amd64`, `chirp-relay-linux-arm64`)
     with Sigstore-signed `SHA256SUMS` and build attestations (#131, `docs/release.md`);
-  - the public network (`https://relay.usechirp.app` and `stun:relay.usechirp.app:3478`)
-    used by default when no `-relay` is given (#130);
+  - a default network, used when no `-relay` is given (#130);
   - refusal to run as administrator unless `-allow-elevated` is given, and the
     consent prompt stating whose rights the helper gets (#117, #129).
 - **v0.5.0** (tag `v0.5.0` on `main`, 2026-10-19):
@@ -1225,14 +1172,13 @@ Still to decide or do, in order. Each step has an issue, and the
    shows the consent prompt with the controller's name as a claim, redeems
    other people's codes and pasted links (`docs/product-model.md`, decision
    4), and uses remotekit to share the screen (§5.5).
-3. **Before any public relay:** per-session TURN credentials handed out by
+3. **Network milestone:** per-session TURN credentials handed out by
    the relay (`docs/stun-turn.md`, *Credentials*; barahn/remotekit#64); then
    the *Blind public network* milestone (`docs/product-model.md`, decision 5,
    §5.5): the lookup (barahn/chirp#42, §4.6) is done, and Nostr signalling
-   (barahn/chirp#43, §4.7) works but is not finished: it has no
-   default relay list, and inherits remotekit's open limits (§4.7). The PAKE
-   (barahn/chirp#21, §4.8) binds the two ends, with `pake` from remotekit
-   `v0.6.1`.
+   (barahn/chirp#43, §4.7) works but has no default relay list and inherits
+   remotekit's open limits (§4.7). The PAKE (barahn/chirp#21, §4.8) binds the
+   two ends, with `pake` from remotekit `v0.6.1`.
 4. **Branch protection and code scanning — done** (barahn/chirp#17, §4.3).
    On since the repository went public, and every active ruleset is a file in
    `.github/rulesets/`.
