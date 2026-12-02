@@ -16,7 +16,7 @@ change that looks right from one side is often the arrow pointing the wrong way.
 |---|---|---|
 | [remotekit](https://github.com/chirp-remote/remotekit) | Apache-2.0 | The mechanism. Screen capture and VP8 encoding, input injection, clipboard, chunked file transfer, a WebRTC wrapper, a reverse tunnel, tray and OS-service installation. |
 | [chirp](https://github.com/chirp-remote/chirp) | AGPL-3.0-only | On-demand remote support. One binary, the same on both sides, with nothing to install and no account: it shows its own code and share link; whoever types someone's code controls that machine once its owner consents there. |
-| [chirp-status](https://github.com/chirp-remote/chirp-status) | AGPL-3.0-only | A hosted monitor of Chirp's public network: a Cloudflare Worker that probes the servers Chirp lists and serves the figures `status.usechirp.app` shows. Chirp keeps its own monitor, `cmd/chirp-status`, which anyone can run. |
+| [chirp-status](https://github.com/chirp-remote/chirp-status) | AGPL-3.0-only | A hosted monitor of Chirp's default network: a Cloudflare Worker that probes the servers the project keeps and serves the figures `status.usechirp.app` shows, each server under a code name. Chirp keeps its own monitor, `cmd/chirp-status`, which anyone can run. |
 | [chirp-site](https://github.com/chirp-remote/chirp-site) | AGPL-3.0-only | usechirp.app, Chirp's website: the pages, the link page a share link opens, the status page, and the Cloudflare rules in front of them. |
 | barahn (private) | Proprietary | Fabrintek's commercial platform: fleet management over standing agents, with tenancy, roles and persistence. |
 
@@ -46,8 +46,8 @@ Go module paths stay `github.com/barahn/...` until after Chirp v0.6.0.
 - **remotekit depends on neither of the others.** It is the innermost layer.
 - **Chirp may depend on remotekit.** Never on the platform.
 - **The platform may depend on both.**
-- **chirp-status depends on no other repository's code.** It reads Chirp's list
-  of servers (`network/servers.json`) as data, over HTTPS, and Chirp's status
+- **chirp-status depends on no other repository's code.** It reads the project's list
+  of servers as data, kept outside the repositories, and Chirp's status
   page reads its API at run time. Neither imports the other.
 - **chirp-site depends on no other repository's code.** It takes Chirp's fonts,
   icon and link cases as files, each from a commit its locks pin and checked
