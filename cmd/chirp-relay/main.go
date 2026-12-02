@@ -19,7 +19,9 @@
 // which only the processes its permissions admit can connect to: every
 // request on it comes from the proxy, so its X-Forwarded-For is believed.
 // Over TCP, name the proxy in -trusted-proxies instead, and keep everything
-// else from reaching the port.
+// else from reaching the port. Behind a proxy that sets the client's address in
+// a header of its own, such as Cloudflare's CF-Connecting-IP, name that header
+// with -client-ip-header; it is believed only from a trusted peer.
 //
 // Usage:
 //
@@ -35,7 +37,8 @@
 // Each flag can also be set in the environment: CHIRP_RELAY_ADDR,
 // CHIRP_RELAY_SOCKET_MODE, CHIRP_RELAY_TRUSTED_PROXIES,
 // CHIRP_RELAY_SECURITY_CONTACT, CHIRP_RELAY_MODE, CHIRP_RELAY_NODE_KEY,
-// CHIRP_RELAY_TURN_SECRET_FILE and CHIRP_RELAY_TURN_URLS. A flag given on the
+// CHIRP_RELAY_TURN_SECRET_FILE, CHIRP_RELAY_TURN_URLS and
+// CHIRP_RELAY_CLIENT_IP_HEADER. A flag given on the
 // command line wins.
 //
 // With -turn-secret-file and -turn-urls, an owner gets short-lived TURN
@@ -68,15 +71,16 @@ import (
 )
 
 type relayFlags struct {
-	addr        string
-	socketMode  string
-	proxies     string
-	healthcheck bool
-	contact     string
-	mode        string
-	nodeKey     string
-	turnSecret  string
-	turnURLs    string
+	addr           string
+	socketMode     string
+	proxies        string
+	clientIPHeader string
+	healthcheck    bool
+	contact        string
+	mode           string
+	nodeKey        string
+	turnSecret     string
+	turnURLs       string
 
 	cloudflareKeyID  string
 	cloudflareSecret string
@@ -88,6 +92,9 @@ type relaySettings struct {
 	mode    mode
 	turn    *signalling.TURN
 	trusted []netip.Prefix
+	// clientIPHeader, when set, names the header a trusted proxy puts the
+	// client's address in; otherwise X-Forwarded-For is read.
+	clientIPHeader string
 }
 
 func main() {
@@ -127,6 +134,8 @@ func parseFlags() relayFlags {
 	flag.StringVar(&f.socketMode, "socket-mode", envOr("CHIRP_RELAY_SOCKET_MODE", "0660"), "permissions of the Unix socket, in octal")
 	flag.StringVar(&f.proxies, "trusted-proxies", os.Getenv("CHIRP_RELAY_TRUSTED_PROXIES"),
 		"comma-separated addresses or CIDRs of the reverse proxies in front of the relay, whose X-Forwarded-For is believed")
+	flag.StringVar(&f.clientIPHeader, "client-ip-header", os.Getenv("CHIRP_RELAY_CLIENT_IP_HEADER"),
+		"header a trusted proxy sets to the client's address instead of X-Forwarded-For, e.g. CF-Connecting-IP; the proxy must overwrite it on every request")
 	flag.BoolVar(&f.healthcheck, "healthcheck", false, "ask the relay listening on -addr whether it is up, and exit 0 if it is")
 	flag.StringVar(&f.contact, "security-contact", os.Getenv("CHIRP_RELAY_SECURITY_CONTACT"),
 		"where to report a security problem with this relay: an email address or an https: URL, served as /.well-known/security.txt")
@@ -159,7 +168,23 @@ func loadSettings(f relayFlags) (relaySettings, error) {
 	if s.trusted, err = signalling.ParsePrefixes(f.proxies); err != nil {
 		return s, fmt.Errorf("-trusted-proxies: %w", err)
 	}
+	if s.clientIPHeader, err = clientIPHeader(f.clientIPHeader); err != nil {
+		return s, err
+	}
 	return s, nil
+}
+
+// clientIPHeader checks the header -client-ip-header names. Only the ones a
+// proxy is known to set from the connection it saw are accepted; "" keeps
+// reading X-Forwarded-For.
+func clientIPHeader(name string) (string, error) {
+	switch h := http.CanonicalHeaderKey(strings.TrimSpace(name)); h {
+	case "", "X-Forwarded-For":
+		return "", nil
+	case "Cf-Connecting-Ip", "True-Client-Ip":
+		return h, nil
+	}
+	return "", fmt.Errorf("-client-ip-header: %q is not X-Forwarded-For, CF-Connecting-IP or True-Client-IP", name)
 }
 
 func openListener(f relayFlags) (net.Listener, error) {
@@ -183,9 +208,16 @@ func newRelay(sm *session.SessionManager, s relaySettings, ln net.Listener) *sig
 	relay.LookupOnly = s.mode.public
 	relay.TURN = s.turn
 	if believesForwardedFor(ln, s.trusted) {
-		relay.ClientIP = signalling.ForwardedFor(s.trusted)
+		relay.ClientIP = clientIPReader(s)
 	}
 	return relay
+}
+
+func clientIPReader(s relaySettings) func(*http.Request) string {
+	if s.clientIPHeader == "" {
+		return signalling.ForwardedFor(s.trusted)
+	}
+	return signalling.ClientIPFromHeader(s.trusted, s.clientIPHeader)
 }
 
 func believesForwardedFor(ln net.Listener, trusted []netip.Prefix) bool {
