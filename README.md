@@ -122,15 +122,14 @@ Chirp is in pre-1.0 active development (`v0.5.0` is the latest release).
   Written for Chirp — no multi-tenancy, no RBAC — rather than taken from the
   proprietary Barahn control plane. [docs/relay.md](docs/relay.md) runs it
   behind TLS in a Proxmox LXC container, with Podman, or on any Linux host.
-- **Chirp's public relay** — `https://relay.usechirp.app`, run by Fabrintek,
-  which Chirp uses when it is given no relay, with a STUN server on the same name, so two
-  machines can use Chirp without hosting a relay first. It replaces the test relay at
-  `relay-test.usechirp.app`, which is gone. It is the first node in the
-  public network's registry (`network/servers.json`), and the status service
-  measures it (to add yours, see
-  [docs/joining-the-network.md](docs/joining-the-network.md)), but it is not the blind public server below: it runs in
-  private mode, which Chirp's default path needs, so on that path it sees the
-  whole code and the signalling, as any relay does. Signal over Nostr if
+- **Chirp's default network** — what Chirp uses when it is given no relay, so
+  two machines can use Chirp without hosting a relay first. The project keeps
+  the list of its servers and does not publish it. The status service
+  measures them and shows each one under a code name, with its state and
+  uptime (to run your own relay instead, see
+  [docs/relay.md](docs/relay.md)). That network is not the blind public
+  server below: it runs in private mode, which Chirp's default path needs, so
+  on that path it sees the whole code and the signalling, as any relay does. Signal over Nostr if
   that matters to you. A relay in public mode (`-mode public`,
   [docs/relay.md](docs/relay.md)) offers only the blind lookup.
 - **The session layer** — codes, share links, the consent rules, and
@@ -155,7 +154,7 @@ Chirp is in pre-1.0 active development (`v0.5.0` is the latest release).
   (barahn/chirp#69).
 - **A TURN relay.** Until Chirp ships one, self-hosting means bringing your
   own STUN/TURN (coturn works): see [docs/stun-turn.md](docs/stun-turn.md).
-- **The blind public network by default.** When Chirp's public network is
+- **The blind default network.** When Chirp's default network is
   finished, it will be blind by default: it finds the other machine from the
   first part of the code, and never sees the rest of it or a single signalling
   message ([decision 5](docs/product-model.md)). The parts it needs, Nostr
@@ -175,16 +174,16 @@ go run ./cmd/chirp-relay
 CHIRP_RELAY=http://localhost:8080 go run ./cmd/chirp
 ```
 
-Given no relay, Chirp uses its public relay, `https://relay.usechirp.app`, and
-its STUN server, `stun:relay.usechirp.app:3478`, so between two machines it
-needs nothing set:
+Given no relay, Chirp uses its default network and the STUN server that goes
+with it, so between two machines it needs nothing set. To use a relay of your
+own, give `-relay` (or `CHIRP_RELAY`):
 
 ```sh
 go run ./cmd/chirp
 ```
 
 The relay only introduces the two Chirps. On different networks they also
-need STUN, and when both are behind a strict NAT, TURN. Chirp's public network
+need STUN, and when both are behind a strict NAT, TURN. Chirp's default network
 has no TURN yet: it needs per-session credentials (barahn/remotekit#64). With
 a relay of your own, Chirp uses no STUN server unless given one with
 `CHIRP_ICE` ([docs/stun-turn.md](docs/stun-turn.md)).
