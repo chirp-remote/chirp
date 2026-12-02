@@ -66,48 +66,70 @@ func (c *CloudflareTURN) ttl() time.Duration {
 // without the key or anything Cloudflare sent back.
 func (c *CloudflareTURN) Issue(ctx context.Context) (TURNCredential, error) {
 	ttl := int(c.ttl().Seconds())
-	body, _ := json.Marshal(map[string]int{"ttl": ttl})
-	url := c.BaseURL + "/v1/turn/keys/" + c.keyID + "/credentials/generate-ice-servers"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	resp, err := c.request(ctx, ttl)
 	if err != nil {
-		return TURNCredential{}, errors.New("turn: building the request to Cloudflare failed")
-	}
-	req.Header.Set("Authorization", "Bearer "+c.apiToken)
-	req.Header.Set("Content-Type", "application/json")
-
-	client := c.Client
-	if client == nil {
-		client = &http.Client{Timeout: 5 * time.Second}
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		// The error of a failed request names the URL and not the header, but
-		// is dropped all the same: it is not needed to act on.
-		return TURNCredential{}, errors.New("turn: Cloudflare could not be reached")
+		return TURNCredential{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
 		return TURNCredential{}, fmt.Errorf("turn: Cloudflare answered %d", resp.StatusCode)
 	}
-	var reply struct {
-		IceServers []struct {
-			URLs       []string `json:"urls"`
-			Username   string   `json:"username"`
-			Credential string   `json:"credential"`
-		} `json:"iceServers"`
+	return readCloudflareCredential(resp.Body, ttl)
+}
+
+func (c *CloudflareTURN) request(ctx context.Context, ttl int) (*http.Response, error) {
+	body, _ := json.Marshal(map[string]int{"ttl": ttl})
+	url := c.BaseURL + "/v1/turn/keys/" + c.keyID + "/credentials/generate-ice-servers"
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return nil, errors.New("turn: building the request to Cloudflare failed")
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxCloudflareReply)).Decode(&reply); err != nil {
+	req.Header.Set("Authorization", "Bearer "+c.apiToken)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		// What a failed request reports is dropped: it is not needed to act on.
+		return nil, errors.New("turn: Cloudflare could not be reached")
+	}
+	return resp, nil
+}
+
+func (c *CloudflareTURN) httpClient() *http.Client {
+	if c.Client != nil {
+		return c.Client
+	}
+	return &http.Client{Timeout: 5 * time.Second}
+}
+
+type iceServer struct {
+	URLs       []string `json:"urls"`
+	Username   string   `json:"username"`
+	Credential string   `json:"credential"`
+}
+
+// readCloudflareCredential picks the TURN entry, the one with a credential,
+// out of Cloudflare's list of ICE servers.
+func readCloudflareCredential(body io.Reader, ttl int) (TURNCredential, error) {
+	var reply struct {
+		IceServers []iceServer `json:"iceServers"`
+	}
+	if err := json.NewDecoder(io.LimitReader(body, maxCloudflareReply)).Decode(&reply); err != nil {
 		return TURNCredential{}, errors.New("turn: Cloudflare's answer could not be read")
 	}
 	for _, s := range reply.IceServers {
-		if s.Username == "" || s.Credential == "" {
-			continue
-		}
-		if urls := turnURLsOf(s.URLs); len(urls) > 0 {
-			return TURNCredential{URLs: urls, Username: s.Username, Credential: s.Credential, ExpiresIn: ttl}, nil
+		if cred, ok := s.turnCredential(ttl); ok {
+			return cred, nil
 		}
 	}
 	return TURNCredential{}, errors.New("turn: Cloudflare's answer holds no TURN credential")
+}
+
+func (s iceServer) turnCredential(ttl int) (TURNCredential, bool) {
+	urls := turnURLsOf(s.URLs)
+	if s.Username == "" || s.Credential == "" || len(urls) == 0 {
+		return TURNCredential{}, false
+	}
+	return TURNCredential{URLs: urls, Username: s.Username, Credential: s.Credential, ExpiresIn: ttl}, true
 }
 
 func turnURLsOf(all []string) []string {

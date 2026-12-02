@@ -141,22 +141,12 @@ func TestCloudflareTURNChecksItsSettings(t *testing.T) {
 }
 
 // The server hands out Cloudflare's credentials the way it hands out
-// coturn's: two per owner, within the per-registration allowance, and nothing
-// of the key in the answer or the log.
-func TestTheServerHandsOutCloudflareCredentialsWithoutLeakingTheKey(t *testing.T) {
+// coturn's: two per owner, within the per-registration allowance.
+func TestTheServerHandsOutCloudflareCredentials(t *testing.T) {
 	var calls atomic.Int32
 	var ttls []int
 	cf := fakeCloudflare(t, http.StatusCreated, &calls, &ttls)
-
-	var logged bytes.Buffer
-	log.SetOutput(&logged)
-	t.Cleanup(func() { log.SetOutput(io.Discard) })
-
-	sm := session.NewSessionManager(10 * time.Minute)
-	srv := NewServer(sm)
-	srv.TURN = &TURN{Provider: newCF(t, cf.URL, 0)}
-	ts := httptest.NewServer(srv.Handler())
-	t.Cleanup(func() { ts.Close(); _ = srv.Hub().Close(); sm.Close() })
+	ts := newCloudflareServer(t, cf.URL)
 
 	p := register(t, ts, "Ana")
 	creds, st := askTURN(t, ts, p.PeerID)
@@ -173,22 +163,43 @@ func TestTheServerHandsOutCloudflareCredentialsWithoutLeakingTheKey(t *testing.T
 		askTURN(t, ts, p.PeerID)
 	}
 	if _, st := askTURN(t, ts, p.PeerID); st != http.StatusTooManyRequests {
-		t.Errorf("status = %d, want 429 past the allowance, Cloudflare's per-GB price being what it is", st)
+		t.Errorf("status = %d, want 429 past the allowance", st)
 	}
+}
 
-	cf.Close()
+// When Cloudflare gives nothing the owner is told so, and neither the answer
+// nor the log holds the key.
+func TestCloudflareDownIsA502WithoutTheKey(t *testing.T) {
+	var calls atomic.Int32
+	var ttls []int
+	cf := fakeCloudflare(t, http.StatusForbidden, &calls, &ttls)
+	ts := newCloudflareServer(t, cf.URL)
+
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(io.Discard) })
+
 	q := register(t, ts, "Bea")
-	body := new(bytes.Buffer)
 	resp, err := http.Post(ts.URL+"/api/peers/"+q.PeerID+"/turn", "application/json", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _ = body.ReadFrom(resp.Body)
+	body, _ := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusBadGateway {
-		t.Errorf("with Cloudflare down: status = %d, want 502", resp.StatusCode)
+		t.Errorf("status = %d, want 502", resp.StatusCode)
 	}
-	if strings.Contains(body.String()+logged.String(), testCFToken) {
+	if strings.Contains(string(body)+logged.String(), testCFToken) {
 		t.Error("the key reached a response or the log")
 	}
+}
+
+func newCloudflareServer(t *testing.T, cloudflareURL string) *httptest.Server {
+	t.Helper()
+	sm := session.NewSessionManager(10 * time.Minute)
+	srv := NewServer(sm)
+	srv.TURN = &TURN{Provider: newCF(t, cloudflareURL, 0)}
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(func() { ts.Close(); _ = srv.Hub().Close(); sm.Close() })
+	return ts
 }
