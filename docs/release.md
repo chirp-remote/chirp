@@ -333,14 +333,14 @@ workflow, at this tag. The attestation proves that workflow built the file.
 # The file matches the published checksums.
 sha256sum --check --ignore-missing SHA256SUMS
 
-# The checksums were signed by release.yml, for a v* tag of barahn/chirp.
+# The checksums were signed by release.yml, for a v* tag of chirp-remote/chirp.
 cosign verify-blob SHA256SUMS \
   --bundle SHA256SUMS.sigstore.json \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/chirp-remote/chirp/\.github/workflows/release\.yml@refs/tags/v'
 
 # The binary was built by that workflow from this repository.
-gh attestation verify chirp-linux-amd64 --repo barahn/chirp
+gh attestation verify chirp-linux-amd64 --repo chirp-remote/chirp
 ```
 
 On Windows, `Get-FileHash chirp-windows-amd64.exe` prints the SHA-256 to
