@@ -40,7 +40,9 @@
 //
 // With -turn-secret-file and -turn-urls, an owner gets short-lived TURN
 // credentials for itself and the controller it lets in, checked by a coturn
-// running use-auth-secret with the same secret (docs/stun-turn.md).
+// running use-auth-secret with the same secret (docs/stun-turn.md). With
+// -cloudflare-turn-key-id and the key's secret instead, the credentials are
+// made by Cloudflare Realtime TURN, which the relay asks for one per end.
 package main
 
 import (
@@ -75,6 +77,10 @@ type relayFlags struct {
 	nodeKey     string
 	turnSecret  string
 	turnURLs    string
+
+	cloudflareKeyID  string
+	cloudflareSecret string
+	turnTTL          time.Duration
 }
 
 type relaySettings struct {
@@ -129,6 +135,11 @@ func parseFlags() relayFlags {
 	flag.StringVar(&f.turnSecret, "turn-secret-file", os.Getenv("CHIRP_RELAY_TURN_SECRET_FILE"),
 		"the file, mode 600, holding the secret coturn checks credentials with (static-auth-secret); with -turn-urls, owners get TURN credentials")
 	flag.StringVar(&f.turnURLs, "turn-urls", os.Getenv("CHIRP_RELAY_TURN_URLS"), "comma-separated turn: URLs of that TURN server, handed out with each credential")
+	flag.StringVar(&f.cloudflareKeyID, "cloudflare-turn-key-id", os.Getenv("CHIRP_RELAY_CLOUDFLARE_TURN_KEY_ID"),
+		"the ID of a Cloudflare Realtime TURN key: owners then get TURN credentials made with it, instead of from coturn")
+	flag.StringVar(&f.cloudflareSecret, "cloudflare-turn-secret-file", os.Getenv("CHIRP_RELAY_CLOUDFLARE_TURN_SECRET_FILE"),
+		"the file, mode 600, holding that key's secret (or set "+cloudflareSecretEnv+")")
+	flag.DurationVar(&f.turnTTL, "turn-ttl", 0, "how long a Cloudflare TURN credential lasts (default "+signalling.DefaultCloudflareTTL.String()+")")
 	flag.Parse()
 	return f
 }
@@ -142,7 +153,7 @@ func loadSettings(f relayFlags) (relaySettings, error) {
 	if s.mode, err = relayMode(f.mode, f.nodeKey); err != nil {
 		return s, err
 	}
-	if s.turn, err = turnConfig(f.turnSecret, f.turnURLs); err != nil {
+	if s.turn, err = loadTURN(f, os.Getenv); err != nil {
 		return s, err
 	}
 	if s.trusted, err = signalling.ParsePrefixes(f.proxies); err != nil {
