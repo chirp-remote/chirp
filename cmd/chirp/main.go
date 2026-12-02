@@ -16,8 +16,8 @@
 //
 //	chirp -relay https://chirp.example.org -ice stun:turn.example.org:3478
 //
-// With no server given, with -relay or in CHIRP_RELAY, Chirp uses Fabrintek's
-// relay, relay.usechirp.app, and its STUN server; anyone may run their own
+// With no server given, with -relay or in CHIRP_RELAY, Chirp uses its default
+// server, a STUN server and Nostr relays (defaults.go); anyone may run their own
 // instead (docs/product-model.md, decision 5; docs/relay.md). The STUN and
 // TURN servers are given with -ice or in CHIRP_ICE, and a TURN credential only
 // in CHIRP_TURN_USERNAME and CHIRP_TURN_PASSWORD, never on the command line
@@ -28,7 +28,8 @@
 // With -nostr, or CHIRP_NOSTR, a comma-separated list of Nostr relays
 // (wss://...), sessions are signalled over those relays instead of through
 // the Chirp server, which then only looks codes up (docs/product-model.md,
-// decision 5; barahn/chirp#43). There is no default list yet.
+// decision 5; barahn/chirp#43). With the default server there is a default
+// list; with a server of one's own, none.
 //
 // It speaks the system's language when it has a translation for it, English
 // and Brazilian Portuguese so far (barahn/chirp#80). On Linux the language
@@ -67,12 +68,12 @@ import (
 )
 
 func main() {
-	relay := flag.String("relay", os.Getenv("CHIRP_RELAY"), "address of the Chirp server, http or https (default $CHIRP_RELAY, else "+defaultRelay+")")
-	iceList := flag.String("ice", os.Getenv("CHIRP_ICE"), "STUN and TURN servers, comma-separated (default $CHIRP_ICE, else "+defaultICE+" with the default server)")
-	nostrList := flag.String("nostr", os.Getenv("CHIRP_NOSTR"), "Nostr relays to signal sessions over, comma-separated (default $CHIRP_NOSTR)")
+	relay := flag.String("relay", os.Getenv("CHIRP_RELAY"), "address of the Chirp server, http or https (default $CHIRP_RELAY, else Chirp's default server)")
+	iceList := flag.String("ice", os.Getenv("CHIRP_ICE"), "STUN and TURN servers, comma-separated (default $CHIRP_ICE, else the default STUN server with the default Chirp server)")
+	nostrList := flag.String("nostr", os.Getenv("CHIRP_NOSTR"), "Nostr relays to signal sessions over, comma-separated (default $CHIRP_NOSTR, else the default relays with the default Chirp server)")
 	allowElevated := flag.Bool("allow-elevated", false, "run as administrator anyway, giving whoever is let in full control of this computer")
 	flag.Parse()
-	*relay, *iceList = withDefaults(*relay, *iceList)
+	*relay, *iceList, *nostrList = withDefaults(*relay, *iceList, *nostrList)
 	ice := iceConfig(*iceList, os.Getenv("CHIRP_TURN_USERNAME"), os.Getenv("CHIRP_TURN_PASSWORD"))
 
 	if err := ui.UseLanguage(chooseLanguage(displayLanguages(), lang.SystemLocale().String())); err != nil {
@@ -376,36 +377,12 @@ func nostrConfig(list string) *client.NostrConfig {
 	return &client.NostrConfig{Relays: relays}
 }
 
-// iceConfig builds the STUN and TURN servers sessions use. It is always
-// explicit, and empty when none are given: remotekit's default would tell a
-// third party about every session (docs/stun-turn.md).
-// Fabrintek's public network: the relay a downloaded Chirp uses when it is
-// given none, and the STUN server that goes with it (network/servers.json,
-// docs/relay.md). There is no TURN by default: a TURN credential baked into
-// every binary would work for anyone who unpacks one (docs/stun-turn.md,
-// Credentials).
 // appID names Chirp to the system, as the macOS bundle does.
 const appID = "app.usechirp.chirp"
 
-const (
-	defaultRelay = "https://relay.usechirp.app"
-	defaultICE   = "stun:relay.usechirp.app:3478"
-)
-
-// withDefaults fills in the public network for what was not given. The STUN
-// server comes only with the default relay: someone who runs their own relay
-// chose not to depend on Fabrintek, and a STUN server tells its operator
-// that a session exists and from which addresses.
-func withDefaults(relay, ice string) (string, string) {
-	if strings.TrimSpace(relay) != "" {
-		return relay, ice
-	}
-	if strings.TrimSpace(ice) == "" {
-		ice = defaultICE
-	}
-	return defaultRelay, ice
-}
-
+// iceConfig builds the STUN and TURN servers sessions use. It is always
+// explicit, and empty when none are given: remotekit's default would tell a
+// third party about every session (docs/stun-turn.md).
 func iceConfig(list, username, password string) webrtc.PeerConfig {
 	return webrtc.PeerConfig{ICEServers: splitList(list), TURNUsername: username, TURNPassword: password}
 }
