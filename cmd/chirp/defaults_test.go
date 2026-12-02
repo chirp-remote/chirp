@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -32,18 +33,14 @@ func TestWithDefaultsFillsInTheDefaultNetwork(t *testing.T) {
 
 func TestWithDefaultsKeepsWhatWasGiven(t *testing.T) {
 	relay, ice, nostr := withDefaults(" ", "stun:mine:3478", "wss://mine.example")
-	if relay != front.URL() || ice != "stun:mine:3478" || nostr != "wss://mine.example" {
-		t.Errorf("got %q, %q, %q", relay, ice, nostr)
-	}
+	expectDefaults(t, []string{relay, ice, nostr}, front.URL(), "stun:mine:3478", "wss://mine.example")
 }
 
 // Someone who runs their own server chose not to depend on the default
 // network: nothing of it is added, and their relay keeps working as before.
 func TestWithDefaultsLeavesAServerOfOnesOwnAlone(t *testing.T) {
 	relay, ice, nostr := withDefaults("https://chirp.example.org", "", "")
-	if relay != "https://chirp.example.org" || ice != "" || nostr != "" {
-		t.Errorf("got %q, %q, %q", relay, ice, nostr)
-	}
+	expectDefaults(t, []string{relay, ice, nostr}, "https://chirp.example.org", "", "")
 	_, ice, nostr = withDefaults("https://chirp.example.org", "stun:mine:3478", "wss://mine.example")
 	if ice != "stun:mine:3478" || nostr != "wss://mine.example" {
 		t.Errorf("got %q, %q", ice, nostr)
@@ -52,6 +49,13 @@ func TestWithDefaultsLeavesAServerOfOnesOwnAlone(t *testing.T) {
 
 // A code with no secret part must not be accepted by the default network: the
 // front only looks up, and a six-digit code has no PAKE to protect it.
+func expectDefaults(t *testing.T, got []string, want ...string) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Errorf("relay, ice, nostr = %q, want %q", got, want)
+	}
+}
+
 func TestTheDefaultNetworkSignalsOverNostr(t *testing.T) {
 	_, _, list := withDefaults("", "", "")
 	if nostrConfig(list) == nil {
