@@ -315,6 +315,8 @@ signalling/lookup.go
 signalling/lookuponly_test.go
 signalling/relay.go
 signalling/turn.go
+signalling/turn_cloudflare.go
+signalling/turn_cloudflare_test.go
 signalling/turn_coturn_test.go
 signalling/turn_test.go
 status/probe.go
