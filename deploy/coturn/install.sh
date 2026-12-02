@@ -92,6 +92,17 @@ if [ -n "$EXTERNAL_IP" ]; then
 else
 	conf="${conf//@EXTERNAL_IP@/}"
 fi
+# This machine's own addresses, so a credential cannot relay to the server
+# itself (see the template). The public half of --external-ip counts too: behind
+# NAT it is not an address of this machine at all.
+own=()
+for a in $(hostname -I 2>/dev/null || true); do own+=("$a"); done
+if [ -n "$EXTERNAL_IP" ]; then own+=("${EXTERNAL_IP%%/*}"); fi
+denied=""
+for a in "${own[@]}"; do
+	[[ "$a" =~ ^[0-9a-fA-F.:]+$ ]] && denied+="denied-peer-ip=$a-$a"$'\n'
+done
+conf="${conf//@DENIED_SELF@/${denied%$'\n'}}"
 conf="${conf//@MIN_PORT@/$MIN_PORT}"
 conf="${conf//@MAX_PORT@/$MAX_PORT}"
 conf="${conf//@BPS_CAPACITY@/$((SESSIONS * 2 * MAX_BPS))}"
