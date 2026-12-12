@@ -36,9 +36,9 @@ func newTURNServer(t *testing.T, lookupOnly bool) (*TURN, *httptest.Server) {
 	return srv.TURN, ts
 }
 
-func askTURN(t *testing.T, ts *httptest.Server, peer string) (turnCredentials, int) {
+func askTURN(t *testing.T, ts *httptest.Server, peer string) (TURNCredentialPair, int) {
 	t.Helper()
-	var creds turnCredentials
+	var creds TURNCredentialPair
 	st := call(t, ts, "POST", "/api/peers/"+peer+"/turn", "", &creds)
 	return creds, st
 }
@@ -46,7 +46,7 @@ func askTURN(t *testing.T, ts *httptest.Server, peer string) (turnCredentials, i
 // checkTURNCredential holds a credential to the contract coturn's
 // use-auth-secret checks: a username of "<expiry>:<id>" and a password that is
 // the base64 HMAC-SHA1 of the username under the shared secret.
-func checkTURNCredential(t *testing.T, who string, c turnCredential, peerID string) {
+func checkTURNCredential(t *testing.T, who string, c TURNCredential, peerID string) {
 	t.Helper()
 	if strings.Join(c.URLs, ",") != strings.Join(testTURNURLs, ",") {
 		t.Errorf("%s: urls = %v, want %v", who, c.URLs, testTURNURLs)
