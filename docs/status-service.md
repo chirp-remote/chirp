@@ -1,8 +1,9 @@
 # Running the status service
 
-`cmd/chirp-status` probes every server in [`network/servers.json`](../network/servers.json)
-each 30 seconds and serves the figures the status page at
-[status.usechirp.app](https://status.usechirp.app/) shows. What it measures
+`cmd/chirp-status` probes every server in its list each 30 seconds and serves
+the figures the status page at
+[status.usechirp.app](https://status.usechirp.app/) shows, each server under a
+code name, with its state and uptime and nothing else about it. What it measures
 and why is in [`status-page-proposal.md`](status-page-proposal.md). This page
 is how to run it.
 
@@ -10,8 +11,8 @@ is how to run it.
 
 **On a machine apart from every server it watches.** A monitor on the same
 host, network or power as a relay goes down with it, and then the page says
-nothing at the moment it matters. For the primary relay host, that rules
-out running the monitor on that host or anything behind its router: an independent VPS elsewhere is right.
+nothing at the moment it matters. That rules out running the monitor on a
+watched server's host or anything behind its router: an independent VPS elsewhere is right.
 
 It needs little: one core, 128 MiB, and a few hundred MiB of disk for 90
 days of probes per server. Debian or Ubuntu with systemd.
@@ -25,11 +26,12 @@ scripts/build-status.sh
 ```
 
 This writes `bin/chirp-status-<version>-linux-amd64.tar.gz` (pass `arm64` for
-ARM): the binary, the systemd unit, the settings, `install.sh` and a copy of
-`network/servers.json`. Copy it to the machine and install it as root:
+ARM): the binary, the systemd unit, the settings and `install.sh`. The list of
+servers is not in the bundle: the project keeps it and does not publish it, so
+you pass your own to `install.sh` with `--servers`. Copy it to the machine and install it as root:
 
 ```bash
-tar xzf chirp-status-*-linux-amd64.tar.gz && cd chirp-status-*-linux-amd64 && ./install.sh --binary ./chirp-status --vantage "São Paulo"
+tar xzf chirp-status-*-linux-amd64.tar.gz && cd chirp-status-*-linux-amd64 && ./install.sh --binary ./chirp-status --servers ./servers.json --vantage "São Paulo"
 ```
 
 `--vantage` names where the probes come from; the page shows it. Use a
@@ -80,11 +82,13 @@ chirp-status` for what it could not record.
 
 ## Change the list
 
-`network/servers.json` in the repository is the list; the service reads its
-copy at start. When a change to it is merged, bring it over and restart:
+The list is a file on the machine, `/etc/chirp-status/servers.json`, which
+the service reads at start. The project keeps its own list and does not
+publish it; if you run the monitor for relays of your own, keep yours the same
+way. To change it, replace the file and restart:
 
 ```bash
-curl -fsS -o /etc/chirp-status/servers.json https://raw.githubusercontent.com/chirp-remote/chirp/main/network/servers.json && systemctl restart chirp-status
+install -m 0644 servers.json /etc/chirp-status/servers.json && systemctl restart chirp-status
 ```
 
 If the new list is invalid, the service refuses to start and says which entry

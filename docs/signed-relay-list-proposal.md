@@ -231,8 +231,8 @@ else:
   whitespace, numbers in their shortest form. No floats are used, so the
   number rules never bite.
 - `members` sorted by `id`, which is already unique and permanent
-  ([`joining-the-network.md`](joining-the-network.md), the `id` field).
-- URLs as written in `servers.json`, after the checks CI already applies;
+  ([`status-page-proposal.md`](status-page-proposal.md), *The list*).
+- URLs as written in the list, after the checks the status service already applies;
   no further normalisation, so that what is signed is what is listed.
 - Times in UTC, RFC 3339, to the second, with `Z`.
 - Absent fields are omitted, never `null`.
