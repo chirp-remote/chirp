@@ -163,3 +163,33 @@ func TestDoubleEscapeEndsTheSessionAtOnce(t *testing.T) {
 		t.Fatalf("double Escape on the main window: ended=%d, bar=%v", ended, w.bar != nil)
 	}
 }
+
+// When nothing can be captured, the bar stops saying the screen is being
+// seen: it says Chirp cannot share it (barahn/chirp#150).
+func TestTheBarSaysWhenTheScreenCannotBeShared(t *testing.T) {
+	w := newWindow(t)
+	started(w, "Ana")
+	w.CaptureUnavailable("s1")
+	if got := w.bar.who.Text; got != "Chirp can't share this screen" {
+		t.Fatalf("the bar says %q", got)
+	}
+}
+
+func TestTheBarKeepsSayingItAfterAPermissionIsTakenBack(t *testing.T) {
+	w := newWindow(t)
+	started(w, "Ana")
+	w.CaptureUnavailable("s1")
+	w.bar.perms[0].changed(false)
+	if got := w.bar.who.Text; got != "Chirp can't share this screen" {
+		t.Fatalf("after taking a permission back the bar says %q", got)
+	}
+}
+
+func TestAnotherSessionsCaptureFailureLeavesTheBarAlone(t *testing.T) {
+	w := newWindow(t)
+	started(w, "Ana")
+	w.CaptureUnavailable("another")
+	if strings.Contains(w.bar.who.Text, "can't share") {
+		t.Fatalf("the bar says %q for a session it is not showing", w.bar.who.Text)
+	}
+}
