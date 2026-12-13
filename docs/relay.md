@@ -14,9 +14,9 @@ All three run the same binary with the same TLS proxy (Caddy) in front of it,
 and they share the files in [`deploy/`](../deploy). Read the first sections
 whichever one you pick. [Local development](#local-development) is at the end.
 
-To add a relay you run to Chirp's public network, and to
-[status.usechirp.app](https://status.usechirp.app/), see
-[`joining-the-network.md`](joining-the-network.md).
+To run a relay for Chirp's default network, see
+[`joining-the-network.md`](joining-the-network.md). A relay of your own needs
+no list and no permission: give Chirp its address with `-relay`.
 
 ## What the relay is
 
@@ -595,7 +595,7 @@ location / {
 | `-socket-mode` | `CHIRP_RELAY_SOCKET_MODE` | `0660` | Permissions of the Unix socket, in octal. |
 | `-trusted-proxies` | `CHIRP_RELAY_TRUSTED_PROXIES` | none | Over TCP: comma-separated addresses or CIDRs whose `X-Forwarded-For` is believed. |
 | `-security-contact` | `CHIRP_RELAY_SECURITY_CONTACT` | none | Where to report a security problem with this relay: an email address or an `https:` URL. Served as `/.well-known/security.txt`; without it, there is none. |
-| `-mode` | `CHIRP_RELAY_MODE` | `private` | `private`, a relay for your own people, or `public`, a node of Chirp's public network. See [Public mode](#public-mode). |
+| `-mode` | `CHIRP_RELAY_MODE` | `private` | `private`, a relay for your own people, or `public`, a node of Chirp's default network. See [Public mode](#public-mode). |
 | `-node-key` | `CHIRP_RELAY_NODE_KEY` | none | In public mode, the file holding the node's key, created on first start. Required in public mode. |
 | `-healthcheck` | | | Ask the relay on `-addr` for `/healthz`, and exit 0 if it answers. Used by container health checks. |
 
@@ -653,7 +653,7 @@ to it. Caddy does this by default.
 
 ### Public mode
 
-`-mode public` makes the relay a node of Chirp's public network
+`-mode public` makes the relay a node of Chirp's default network
 ([`joining-the-network.md`](joining-the-network.md)). A node must never be
 able to read a session, so it offers only the blind path: an owner says how
 it can be reached over Nostr, and a controller with the code or the link gets
@@ -718,11 +718,11 @@ why, and gives a coturn configuration. Some notes for these deployments:
 - **TURN carries every byte of a relayed session.** Size the container's
   network accordingly. The relay itself does not need it.
 
-### Fabrintek's network: STUN and TURN
+### The default network: STUN and TURN
 
-A Chirp given no relay uses `relay.usechirp.app` and the STUN server
-`stun:relay.usechirp.app:3478` (`cmd/chirp`, `withDefaults`). The same coturn
-relays sessions that cannot connect directly: when one side is behind a
+A Chirp given no relay uses its default network and the STUN server that goes
+with it (`cmd/chirp`, `withDefaults`). The project keeps their addresses out
+of this repository. The same kind of coturn relays sessions that cannot connect directly: when one side is behind a
 symmetric or carrier-grade NAT and the other's NAT lets in only replies from
 the exact port it sent to, or when both are behind such NATs (barahn/chirp#151).
 It is installed from [`deploy/coturn/`](../deploy/coturn/):
@@ -747,13 +747,12 @@ It is installed from [`deploy/coturn/`](../deploy/coturn/):
   there. Copy it to the relay's machine (mode 600, owned by the relay's user),
   and give the relay `CHIRP_RELAY_TURN_SECRET_FILE` and
   `CHIRP_RELAY_TURN_URLS`, for example
-  `turn:relay.example.org:3478?transport=udp,turn:relay.example.org:3478?transport=tcp`.
+  `turn:turn.example.org:3478?transport=udp,turn:turn.example.org:3478?transport=tcp`.
   Only owners get credentials, from the relay, five minutes each
   ([`docs/stun-turn.md`](stun-turn.md), *Credentials*).
 
-In the reference deployment it runs alongside the proxy container, where the
-node's forwards land. The name is the relay's, a DNS-only record to the node's
-public address. Every NAT layer in front forwards these to the service
+It can run alongside the proxy container, where the node's forwards land,
+under a DNS-only name that points at the node's public address. Every NAT layer in front forwards these to the service
 container:
 
 | Port | Protocol | Purpose |
@@ -761,7 +760,7 @@ container:
 | `3478` | UDP, TCP | STUN, and TURN's requests |
 | `49160–49459` | UDP | TURN's relay range, two ports per relayed session |
 
-From outside, `turnutils_stunclient relay.usechirp.app` prints the address it
+From outside, `turnutils_stunclient turn.example.org` prints the address it
 was seen from. A relayed allocation needs a credential from the relay, so
 checking TURN from outside takes one. The TURN checks of
 [`status-page-proposal.md`](status-page-proposal.md), *Conformance*, exist in
@@ -790,7 +789,7 @@ log the URI or the headers, because peer IDs, session IDs and link tokens
 travel there, and each one is a credential. Nor does it log the client's
 address (`remote_ip`, `remote_port` or `client_ip`): for a lookup, the
 client's address and the time are a record of who tried a code or a link and
-whether it worked, and a node of the public network must keep no such record
+whether it worked, and a node of Chirp's default network must keep no such record
 anywhere, its proxy included
 ([`status-page-proposal.md`](status-page-proposal.md), *What a node still
 sees*). `deploy/caddy/Caddyfile` drops those three address fields by default
