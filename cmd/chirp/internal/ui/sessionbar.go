@@ -294,12 +294,14 @@ func (b *sessionBar) whoText() string {
 // screen cannot be captured, so nobody is seeing it. It is called on Fyne's
 // goroutine.
 func (w *Window) CaptureUnavailable(sessionID string) {
-	b := w.bar
-	if b == nil || b.session.ID != sessionID || b.done {
-		return
+	if b := w.bar; b.isLiveFor(sessionID) {
+		b.noCapture = true
+		b.who.SetText(b.whoText())
 	}
-	b.noCapture = true
-	b.who.SetText(b.whoText())
+}
+
+func (b *sessionBar) isLiveFor(sessionID string) bool {
+	return b != nil && !b.done && b.session.ID == sessionID
 }
 
 // barText says who is in, as a claim, and whether they can use the computer
