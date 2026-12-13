@@ -134,19 +134,7 @@ func main() {
 	var serving runners
 	owner.Serve = func(ctx context.Context, s *client.SessionConn) {
 		r := newRunner(s, ice)
-		id := s.ID
-		alert := func(a ui.Alert) { fyne.Do(func() { w.Alert(id, a) }) }
-		// The owner is told of everything the person helping does with
-		// the clipboard and files (barahn/chirp#134).
-		r.OnClipboardEvent(func(ev stream.ClipboardEvent) {
-			if a, ok := clipboardAlert(ev); ok {
-				alert(a)
-			}
-		})
-		r.OnFileSaved(func(f stream.ReceivedFile) {
-			alert(ui.Alert{Kind: ui.AlertFileIn, Name: f.Name, Size: f.Size, Folder: filepath.Dir(f.Path)})
-		})
-		r.OnViewer(func(ev stream.ViewerEvent) { serving.viewer(id, r, ev) })
+		tellOwner(w, &serving, r, s.ID)
 		serving.add(s.ID, r)
 		defer serving.remove(s.ID, r)
 		_ = r.Serve(ctx, s)
@@ -345,6 +333,24 @@ func clipboardAlert(ev stream.ClipboardEvent) (ui.Alert, bool) {
 // never sends what a password manager marked as secret (barahn/chirp#134);
 // main tells the owner of each sync. Files the person helping sends land in
 // the Chirp folder in the owner's Downloads.
+// tellOwner makes the runner report to the owner's window everything that
+// happens in the session.
+func tellOwner(w *ui.Window, serving *runners, r *stream.Runner, id string) {
+	alert := func(a ui.Alert) { fyne.Do(func() { w.Alert(id, a) }) }
+	// The owner is told of everything the person helping does with
+	// the clipboard and files (barahn/chirp#134).
+	r.OnClipboardEvent(func(ev stream.ClipboardEvent) {
+		if a, ok := clipboardAlert(ev); ok {
+			alert(a)
+		}
+	})
+	r.OnFileSaved(func(f stream.ReceivedFile) {
+		alert(ui.Alert{Kind: ui.AlertFileIn, Name: f.Name, Size: f.Size, Folder: filepath.Dir(f.Path)})
+	})
+	r.OnViewer(func(ev stream.ViewerEvent) { serving.viewer(id, r, ev) })
+	r.OnCaptureUnavailable(func(stream.CaptureUnavailable) { fyne.Do(func() { w.CaptureUnavailable(id) }) })
+}
+
 func newRunner(s *client.SessionConn, ice webrtc.PeerConfig) *stream.Runner {
 	r := stream.New(runnerConfig(s, ice))
 	r.RequireScreenViewConsent(true)
