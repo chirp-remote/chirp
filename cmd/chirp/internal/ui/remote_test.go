@@ -217,3 +217,16 @@ func TestANoDirectPathNoticeSaysWhatToTry(t *testing.T) {
 		t.Fatalf("the no-path notice says %q", got)
 	}
 }
+
+// The owner's notice that it cannot capture reaches the window as text the
+// helper can read, with no picture yet (barahn/chirp#149).
+func TestACaptureUnavailableNoticeIsShownBeforeAnyPicture(t *testing.T) {
+	w := newWindow(t)
+	r := w.OpenRemote(func(bark.InputEvent) {}, func() {})
+	defer r.Close()
+	r.Notice("capture_unavailable")
+	waitUntil(t, func() bool { return r.notice.Visible() })
+	if r.notice.Text != remoteNotice("capture_unavailable") {
+		t.Fatalf("notice says %q", r.notice.Text)
+	}
+}
