@@ -10,6 +10,8 @@ github.com/anthonynsimon/bild v0.14.0 h1:IFRkmKdNdqmexXHfEU7rPlAmdUZ8BDZEGtGHDnG
 github.com/anthonynsimon/bild v0.14.0/go.mod h1:hcvEAyBjTW69qkKJTfpcDQ83sSZHxwOunsseDfeQhUs=
 github.com/barahn/remotekit v0.8.2-0.20261122042846-e912dc64a57d h1:5k44SANMukdxyAySWzAI/Q/qWv+sEhUW6t6XL+Es6H4=
 github.com/barahn/remotekit v0.8.2-0.20261122042846-e912dc64a57d/go.mod h1:+nZEBwM5FtxeWwyAL8hdMrGS2Gsu2Z6J43gyd4/VLs0=
+github.com/barahn/remotekit v0.8.2-0.20261213163115-aaac56224ddb h1:2OCalq4WxNQTBaYCUIl0/xkDd/jhgXFoDgFgjH6r5YA=
+github.com/barahn/remotekit v0.8.2-0.20261213163115-aaac56224ddb/go.mod h1:2JjH6MirNKoNTuGjTXYdWeWbVre4QIc3tXN+tghiqMg=
 github.com/barahn/remotekit/signal/nostr v0.2.1-0.20261122042846-e912dc64a57d h1:rafZgEpFc45h4m5vFmduieedtpZ3LX1h/pDf6aU0gT0=
 github.com/barahn/remotekit/signal/nostr v0.2.1-0.20261122042846-e912dc64a57d/go.mod h1:XESb3jttCzipxWayJNXUyHm/vPw5R4G421LrJcOY2Ew=
 github.com/barahn/systray v1.12.3-0.20261019144530-2f6e39459a4f h1:brgvKhwGFJVCpCDoxekf1DTxaRpyrxBN8KhTsVldfrI=
