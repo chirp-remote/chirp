@@ -7,7 +7,7 @@ require github.com/google/uuid v1.6.0
 require github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
 
 require (
-	github.com/barahn/remotekit v0.8.2-0.20261122042846-e912dc64a57d
+	github.com/barahn/remotekit v0.8.2-0.20261213163115-aaac56224ddb
 	github.com/barahn/remotekit/signal/nostr v0.2.1-0.20261122042846-e912dc64a57d
 	github.com/jezek/xgb v1.3.1
 	github.com/pion/turn/v5 v5.1.3

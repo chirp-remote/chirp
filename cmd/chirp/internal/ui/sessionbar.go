@@ -51,10 +51,13 @@ type sessionBar struct {
 	perms   []*permSwitch
 	tools   *ownerTools
 	granted []string
-	closed  func()
-	done    bool
-	stop    chan struct{}
-	lastEsc time.Time
+	// noCapture is whether the runner could not capture the screen: the bar
+	// then says so instead of that it is being seen.
+	noCapture bool
+	closed    func()
+	done      bool
+	stop      chan struct{}
+	lastEsc   time.Time
 
 	// The balloon, with a bird (bird.go): news is the alert it says now,
 	// queue those still to say. shown is whether the window is out; held,
@@ -82,7 +85,7 @@ func (w *Window) showSessionBar(s client.ActiveSession) {
 	dot := canvas.NewCircle(theme.Color(theme.ColorNameError))
 	dot.Resize(fyne.NewSize(10, 10))
 	b.granted = append([]string(nil), s.Permissions...)
-	b.who = widget.NewLabelWithStyle(barText(s.Name, b.granted), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	b.who = widget.NewLabelWithStyle(b.whoText(), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	b.clock = widget.NewLabel(elapsedText(0))
 	b.end = widget.NewButton(tr(barEnd), b.endNow)
 	b.end.Importance = widget.DangerImportance
@@ -102,7 +105,7 @@ func (w *Window) showSessionBar(s client.ActiveSession) {
 				return
 			}
 			b.granted = slices.DeleteFunc(b.granted, func(p string) bool { return p == sw.name })
-			b.who.SetText(barText(s.Name, b.granted))
+			b.who.SetText(b.whoText())
 			b.tools.granted(b.granted)
 			if w.OnRevoke != nil {
 				w.OnRevoke(s.ID, sw.name)
@@ -276,6 +279,27 @@ func (b *sessionBar) recolor() {
 	for _, sw := range b.perms {
 		sw.Refresh()
 	}
+}
+
+// whoText is the bar's headline: who is in, unless nothing of the screen can
+// be shared.
+func (b *sessionBar) whoText() string {
+	if b.noCapture {
+		return tr("Chirp can't share this screen")
+	}
+	return barText(b.session.Name, b.granted)
+}
+
+// CaptureUnavailable tells the bar of session sessionID that its computer's
+// screen cannot be captured, so nobody is seeing it. It is called on Fyne's
+// goroutine.
+func (w *Window) CaptureUnavailable(sessionID string) {
+	b := w.bar
+	if b == nil || b.session.ID != sessionID || b.done {
+		return
+	}
+	b.noCapture = true
+	b.who.SetText(b.whoText())
 }
 
 // barText says who is in, as a claim, and whether they can use the computer
