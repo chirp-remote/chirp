@@ -1,4 +1,4 @@
-# Proposal: the public relay network and its status page
+# Proposal: Chirp's default network and its status page
 
 **Status:** proposal, not decided. It records the maintainer's answers of
 2026-10-15 and the design that follows from them. Phase 1, the status service
@@ -29,29 +29,32 @@ The maintainer decided on 2026-10-31, in the review of barahn/chirp#170:
 Whether a public node keeps the owner's socket is still open (open question
 6), and the rest of the document is still a proposal.
 
-The goal is a page on usechirp.app that shows which servers make up Chirp's
-public network, how long each has been up, which are new, which are dedicated
+The goal is a page on usechirp.app that shows the servers that make up Chirp's
+default network, each under a code name that says nothing about who runs it
+or where, how long each has been up, which are new, which are dedicated
 nodes, which are off-line and since when, and which are out of date. Every
 number on it must be measured, not claimed, and it must update within seconds
 of a change.
 
-The page is the visible end of something larger: a public, decentralised
-network that anyone may join with their own relay. Most of this document is
-about that network, because the page can only be as honest as the rules
-behind it.
+The page is the visible end of something larger: a network of relays that
+Chirp uses when it is given none. The project keeps the list of its servers
+and does not publish it: the page shows a code name, a state and an uptime for
+each, and no address, operator or region. Most of this document is about that
+network, because the page can only be as honest as the rules behind it.
 
 ## Terms
 
-- **The network** is the published list of servers a Chirp depends on when it
-  uses the public network. It has three kinds of member:
+- **The network** is the list of servers a Chirp depends on when it uses the
+  default network. It has three kinds of member:
   - **Nodes:** `chirp-relay` instances running in public mode. These are the
     *dedicated* servers: each one is a relay someone has joined to the network.
   - **Nostr relays:** third-party relays the network recommends for signalling
     (`HANDOFF.md` §4.7).
   - **TURN servers:** for sessions that cannot connect directly
     ([`stun-turn.md`](stun-turn.md)).
-- **The list** is `network/servers.json` in this repository, plus a signed copy
-  published from it (see [The signed list](#the-signed-list)).
+- **The list** is kept by the project, outside this repository, plus a signed
+  copy a Chirp fetches (see [The signed list](#the-signed-list)). A Chirp
+  given `-relay` needs no list.
 - **The status service** is a new program, `cmd/chirp-status`. It probes every
   member, keeps the history, runs the admission and conformance checks, and
   serves the data the page shows.
@@ -148,7 +151,7 @@ The obvious answers have costs:
 
 A link can name its node without cost, because nobody reads it aloud. Codes
 cannot. This needs its own decision in [`product-model.md`](product-model.md)
-before the public network can carry real sessions. The status page does not
+before the default network can carry real sessions. The status page does not
 depend on it and can be built first.
 
 remotekit's
@@ -165,29 +168,26 @@ cannot inherit its measured record. That check is phase 4's
 
 ## Membership
 
-### Joining by pull request
+### Joining by contact
 
-Until pull requests from outside Fabrintek can be merged (`CONTRIBUTING.md`),
-an operator applies with an issue form and a maintainer writes the entry:
-[`joining-the-network.md`](joining-the-network.md) is that guide.
-
-An operator adds an entry to `network/servers.json`:
+An operator writes to the project's private channel and a maintainer adds the
+entry to the list: [`joining-the-network.md`](joining-the-network.md) is that
+guide. An entry has these fields, all kept in the list and none shown on the
+page except the code name:
 
 ```json
 {
-  "id": "node-sp-01",
+  "id": "codename-01",
   "kind": "node",
   "url": "https://relay.example.org",
   "operator": "Example Org",
-  "github": "example-ops",
   "contact": "ops@example.org",
   "region": "BR",
   "behind_cdn": false
 }
 ```
 
-`github` is required: alerts reach the operator through it (see
-[Alerts](#alerts)). `behind_cdn` declares a proxy such as Cloudflare, as
+`contact` is how alerts reach the operator (see [Alerts](#alerts)). `behind_cdn` declares a proxy such as Cloudflare, as
 Invidious requires.
 
 ### Joining automatically
@@ -196,18 +196,16 @@ Automatic entry follows the same rules, with no human in the checks:
 
 1. **The operator applies.** `chirp-relay -mode public` creates an ed25519
    node key on first start and publishes it at `/.well-known/chirp-node`. The
-   operator submits the node's URL and their GitHub handle to the status
+   operator submits the node's URL and a contact to the status
    service: `POST /v1/applications`.
 2. **The node proves control of its domain.** The status service fetches
    `/.well-known/chirp-node?nonce=…` over HTTPS and checks that the node key
    signed the nonce.
 3. **Probation.** For 30 days the node is probed like a member and shown on the
-   page as *new (in probation)*. It is not in the signed list, so no Chirp
+   page, under its code name, as *new (in probation)*. It is not in the signed list, so no Chirp
    uses it.
 4. **Admission.** If probation ends with uptime ≥ 95 % and every conformance
-   check passing, the status service opens a pull request adding the entry.
-   The maintainer merges it. Making the merge automatic as well is possible,
-   but the repository's ruleset currently requires review on `main`.
+   check passing, the status service tells the maintainer, who adds the entry to the list.
 
 A failed probation closes the application with the reasons, and the operator
 may apply again.
@@ -219,7 +217,7 @@ key it holds.
 
 ### Leaving
 
-An operator leaves with a pull request removing the entry. A node that
+An operator leaves by writing to the same channel. A node that
 breaks the rules is suspended and then removed (see [Alerts](#alerts)).
 
 ## Conformance
@@ -290,16 +288,16 @@ check the releases have added.
 When a member becomes non-conforming, or a security release starts a node's
 grace period, the status service:
 
-1. opens a GitHub issue on this repository, labelled `network`, mentioning
-   the operator's `github` handle, naming the failed check and the deadline;
-2. emails the `contact` address with the same text.
+1. tells the maintainer, who writes to the operator through the channel they
+   joined by, naming the failed check and the deadline;
+2. emails the `contact` address with the same text, when there is one.
 
-If the grace period ends without a fix, it opens a pull request setting the
-entry's `state` to `suspended`. When the member conforms again, it opens one
-setting it back to `active` and closes the issue. After 90 days suspended, it
-opens a pull request removing the entry.
+If the grace period ends without a fix, the entry's `state` is set to
+`suspended`. When the member conforms again, it is set back to `active`. After
+90 days suspended, the entry is removed.
 
-An issue never states the version, only that the node is behind.
+A message never states the version, only that the node is behind. Nothing is
+posted in this repository.
 
 ## The signed list
 
@@ -322,16 +320,16 @@ by the maintainer on 2026-11-16.
   list and no permission.
 
 This ends "no default relay list" (`HANDOFF.md` §4.7). That is product
-decision 5's "public network", and it should be recorded there when decided.
+decision 5's default network, and it should be recorded there when decided.
 
 ## The status service
 
 ```
- network/servers.json ──(pull request)──┐
+ the project's list (kept apart) ───────┐
                                         ▼
  ┌─────────────── cmd/chirp-status ───────────────────┐
  │ probers (one or more vantage points) ─► SQLite      │
- │ conformance suite · admission · alerts (GitHub API) │
+ │ conformance suite · admission · alerts (email)      │
  │ aggregator ─► API JSON + SSE · signed list · exports│
  └─────────────────────────┬──────────────────────────┘
                            ▼  status.usechirp.app
@@ -365,7 +363,7 @@ English and Portuguese texts (`data-i18n`).
 - **Summary:** "7 of 8 operational · checked 12 s ago".
 - **Filters:** All, Nodes (dedicated), Nostr relays, TURN, New, Off-line, Out
   of date.
-- **One card per member:** name, operator, region, kind, badges, uptime over
+- **One card per member:** code name, kind, badges, uptime over
   24 hours, 30 days and 90 days, a strip of 90 daily bars, median latency,
   conformance.
 
@@ -397,13 +395,12 @@ sets a policy, and must allow the same for `/status/`.
 ## Phases
 
 1. **Status service, measuring only. Built**, and run as
-   [`status-service.md`](status-service.md) says. `network/servers.json`,
+   [`status-service.md`](status-service.md) says. the list,
    `/healthz` probes, SQLite, the JSON API (`/v1/servers`,
    `/v1/servers/{id}/history`). Uptime arithmetic tested with a fake clock,
-   including *no data* gaps. The registry lists one reference node at
-   `relay.usechirp.app`, Fabrintek's relay, and accepts
-   only `node` entries until phase 3. Listing it means it is measured; Chirps
-   use it on their own only after phases 4 and 6.
+   including *no data* gaps. The list accepts
+   only `node` entries until phase 3. Being listed means a node is measured;
+   Chirps use it on their own only after phases 4 and 6.
 2. **The page. Built.** `site/status/` and `site/assets/status.js`: polling,
    both languages, the CSP change, a footer link on every page. Ages are
    measured by the service's clock, read from its `Date` header, not the
@@ -415,8 +412,8 @@ sets a policy, and must allow the same for `/status/`.
    Caddyfile that logs no client address ([`relay.md`](relay.md), *Public
    mode*). No version attestation. The node key is also what remotekit's relay
    selection verifies before it trusts a measurement.
-5. **Admission and alerts:** applications, probation, pull requests and
-   issues opened by the status service, emails, suspension.
+5. **Admission and alerts:** applications, probation, notices to the
+   maintainer, emails, suspension.
 6. **The signed list and `-network public` in Chirp.** Needs the decision on
    [finding the right node](#the-precondition-finding-the-right-node), which
    remotekit's relay selection does not make.
