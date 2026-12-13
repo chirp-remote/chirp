@@ -147,6 +147,7 @@ func main() {
 			alert(ui.Alert{Kind: ui.AlertFileIn, Name: f.Name, Size: f.Size, Folder: filepath.Dir(f.Path)})
 		})
 		r.OnViewer(func(ev stream.ViewerEvent) { serving.viewer(id, r, ev) })
+		r.OnCaptureUnavailable(func(stream.CaptureUnavailable) { fyne.Do(func() { w.CaptureUnavailable(id) }) })
 		serving.add(s.ID, r)
 		defer serving.remove(s.ID, r)
 		_ = r.Serve(ctx, s)
