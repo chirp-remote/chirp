@@ -216,7 +216,7 @@ belongs in.
 ## Security
 
 Report vulnerabilities privately to
-[security@usechirp.app](mailto:security@usechirp.app) — not in a public
+[security@fabrintek.com.br](mailto:security@fabrintek.com.br) — not in a public
 issue. See [SECURITY.md](SECURITY.md).
 
 Chirp grants remote control of an end user's machine, so its pipeline treats
