@@ -136,3 +136,53 @@ func FuzzForwardedFor(f *testing.F) {
 		}
 	})
 }
+
+func TestClientIPFromHeaderBelievesItOnlyFromATrustedPeer(t *testing.T) {
+	trusted, err := ParsePrefixes("127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientIP := ClientIPFromHeader(trusted, "CF-Connecting-IP")
+
+	cases := []struct {
+		name   string
+		remote string
+		header string
+		xff    string
+		want   string
+	}{
+		{"trusted peer vouches for the header", "127.0.0.1:4000", "203.0.113.7", "", "203.0.113.7"},
+		{"a forged header from an untrusted peer is ignored", "198.51.100.9:4000", "203.0.113.7", "", "198.51.100.9"},
+		{"X-Forwarded-For is not read in its place", "127.0.0.1:4000", "", "203.0.113.7", "127.0.0.1"},
+		{"the header wins over X-Forwarded-For", "127.0.0.1:4000", "203.0.113.7", "192.0.2.1", "203.0.113.7"},
+		{"a missing header leaves the peer as origin", "127.0.0.1:4000", "", "", "127.0.0.1"},
+		{"garbage leaves the peer as origin", "127.0.0.1:4000", "nonsense", "", "127.0.0.1"},
+		{"a list is not one address", "127.0.0.1:4000", "1.2.3.4, 203.0.113.7", "", "127.0.0.1"},
+		{"IPv6", "127.0.0.1:4000", "2001:db8::5", "", "2001:db8::5"},
+		{"IPv4-mapped is unmapped", "127.0.0.1:4000", "::ffff:203.0.113.7", "", "203.0.113.7"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := httptest.NewRequest("GET", "/", nil)
+			r.RemoteAddr = c.remote
+			if c.header != "" {
+				r.Header.Set("CF-Connecting-IP", c.header)
+			}
+			if c.xff != "" {
+				r.Header.Set("X-Forwarded-For", c.xff)
+			}
+			if got := clientIP(r); got != c.want {
+				t.Fatalf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestClientIPFromHeaderTrustsAUnixSocket(t *testing.T) {
+	r := httptest.NewRequest("GET", "/", nil)
+	r.RemoteAddr = "@"
+	r.Header.Set("CF-Connecting-IP", "203.0.113.7")
+	if got := ClientIPFromHeader(nil, "CF-Connecting-IP")(r); got != "203.0.113.7" {
+		t.Fatalf("got %q", got)
+	}
+}
