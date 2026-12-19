@@ -103,6 +103,14 @@ func main() {
 	srv := &http.Server{
 		Handler:           routes(newRelay(sm, s, ln).Handler(), s.contact, s.mode.identity),
 		ReadHeaderTimeout: 10 * time.Second,
+		// Behind Caddy these are Caddy's to enforce first, but the relay also
+		// listens on plain TCP in some layouts. A request's headers are a path
+		// and a few short fields; and a keep-alive connection that asks for
+		// nothing does not need to be held for ever. No ReadTimeout or
+		// WriteTimeout: they would also cut the owner's WebSocket, which lives
+		// as long as Chirp runs.
+		MaxHeaderBytes: 16 << 10,
+		IdleTimeout:    2 * time.Minute,
 	}
 
 	logStart(s.mode, s.turn)
