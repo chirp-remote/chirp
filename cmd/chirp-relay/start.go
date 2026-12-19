@@ -18,7 +18,9 @@ func logStart(m mode, turn *signalling.TURN) {
 	if m.public {
 		log.Printf("chirp-relay: public mode, lookup only, node key in %s", m.nodeKey)
 	}
-	if turn != nil {
+	if turn != nil && turn.Provider != nil {
+		log.Print("chirp-relay: handing out TURN credentials from Cloudflare Realtime TURN")
+	} else if turn != nil {
 		log.Printf("chirp-relay: handing out TURN credentials for %s", strings.Join(turn.URLs, ", "))
 	}
 }
