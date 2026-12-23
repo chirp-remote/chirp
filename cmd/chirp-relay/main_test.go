@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/barahn/chirp/signalling"
 )
 
 func TestHealthzAndProbe(t *testing.T) {
@@ -109,6 +111,35 @@ func TestSocketModeMustBeAnOctalPermission(t *testing.T) {
 	for _, bad := range []string{"", "rw-r-----", "0999", "1777"} {
 		if _, err := socketFileMode(bad); err == nil {
 			t.Errorf("socketFileMode(%q) accepted", bad)
+		}
+	}
+}
+
+func TestClientIPHeaderAcceptsOnlyKnownHeaders(t *testing.T) {
+	for in, want := range map[string]string{
+		"": "", "X-Forwarded-For": "", "cf-connecting-ip": "Cf-Connecting-Ip", " CF-Connecting-IP ": "Cf-Connecting-Ip", "True-Client-IP": "True-Client-Ip",
+	} {
+		if got, err := clientIPHeader(in); err != nil || got != want {
+			t.Errorf("clientIPHeader(%q) = %q, %v; want %q", in, got, err, want)
+		}
+	}
+	if _, err := clientIPHeader("Host"); err == nil {
+		t.Error("an arbitrary header was accepted")
+	}
+}
+
+func TestClientIPHeaderIsBelievedOnlyFromATrustedPeer(t *testing.T) {
+	trusted, err := signalling.ParsePrefixes("127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := clientIPReader(relaySettings{trusted: trusted, clientIPHeader: "Cf-Connecting-Ip"})
+	for remote, want := range map[string]string{"127.0.0.1:1": "203.0.113.7", "198.51.100.9:1": "198.51.100.9"} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = remote
+		r.Header.Set("CF-Connecting-IP", "203.0.113.7")
+		if got := read(r); got != want {
+			t.Errorf("from %s: got %q, want %q", remote, got, want)
 		}
 	}
 }
