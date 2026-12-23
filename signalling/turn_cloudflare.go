@@ -47,12 +47,16 @@ func NewCloudflareTURN(keyID, apiToken string, ttl time.Duration) (*CloudflareTU
 	if keyID == "" || apiToken == "" {
 		return nil, errors.New("turn: a Cloudflare TURN key needs its ID and its secret")
 	}
-	for _, r := range keyID {
-		if (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') {
-			return nil, errors.New("turn: a Cloudflare TURN key ID is letters and digits")
-		}
+	if !isAlphanumeric(keyID) {
+		return nil, errors.New("turn: a Cloudflare TURN key ID is letters and digits")
 	}
 	return &CloudflareTURN{BaseURL: cloudflareAPI, TTL: ttl, keyID: keyID, apiToken: apiToken}, nil
+}
+
+func isAlphanumeric(s string) bool {
+	return !strings.ContainsFunc(s, func(r rune) bool {
+		return (r < '0' || r > '9') && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z')
+	})
 }
 
 func (c *CloudflareTURN) ttl() time.Duration {
