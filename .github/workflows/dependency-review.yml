@@ -43,7 +43,7 @@ jobs:
       # blocking it. Read the egress report on a few green runs, then turn this
       # to `block` with an allowlist -- flipping it blind breaks the module
       # proxy, the linter and the action downloads all at once.
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         # An observer must not be able to fail the build it observes. In audit
         # mode this step blocks nothing, so if the agent cannot start -- as on a
         # private repository its tier does not cover -- the job goes on without
