@@ -734,6 +734,9 @@ It is installed from [`deploy/coturn/`](../deploy/coturn/):
 - `turnserver.conf` is a template. `install.sh` fills it in, writes
   `/etc/turnserver.conf` readable only by root and coturn, starts coturn and
   checks that it answers STUN.
+- `chirp-turn.nft` is the nftables table that goes with coturn, whose unit loads
+  it before each start. A later `nft flush ruleset`, which reloading
+  `nftables.service` runs, removes it until coturn restarts.
 - `--sessions` is how many sessions the server may relay at once. One
   allocation is capped at 10 Mbit/s, above VP8's ceiling, and a session takes
   two. coturn reserves that cap in full while an allocation is open, and for a
@@ -866,7 +869,8 @@ public mode, the node key (`/var/lib/chirp-relay/node.key` or the
 - [ ] The relay's DNS record is *DNS only* if the domain is on Cloudflare.
 - [ ] The container or VM receives security updates.
 - [ ] coturn, if it runs, has the `denied-peer-ip` list from
-      [`docs/stun-turn.md`](stun-turn.md).
+      [`docs/stun-turn.md`](stun-turn.md), and `nft list table inet chirp_turn`
+      shows its table.
 - [ ] The relay is trusted for what it sees. It cannot see the screen or
       input, but it does see who connects to whom, and it carries the key
       fingerprints the session is bound to (`docs/product-model.md`, *What

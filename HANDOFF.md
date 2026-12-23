@@ -249,6 +249,7 @@ cmd/chirp/winres/winres.json
 cmd/chirp/winres/winres_test.go
 deploy/caddy/Caddyfile
 deploy/container/Containerfile
+deploy/coturn/chirp-turn.nft
 deploy/coturn/install.sh
 deploy/coturn/turnserver.conf
 deploy/install.sh
@@ -323,6 +324,7 @@ signalling/relay.go
 signalling/turn.go
 signalling/turn_cloudflare.go
 signalling/turn_cloudflare_test.go
+signalling/turn_coturn_deploy_test.go
 signalling/turn_coturn_test.go
 signalling/turn_test.go
 status/probe.go
