@@ -138,6 +138,25 @@ func TestCloudflareTURNChecksItsSettings(t *testing.T) {
 			t.Errorf("NewCloudflareTURN(%q, %q) accepted", c[0], c[1])
 		}
 	}
+	for _, ttl := range []time.Duration{-time.Second, 500 * time.Millisecond} {
+		if _, err := NewCloudflareTURN(testCFKeyID, testCFToken, ttl); err == nil {
+			t.Errorf("NewCloudflareTURN with ttl=%v accepted", ttl)
+		}
+	}
+}
+
+func TestCloudflareTURNReusesDefaultHTTPClient(t *testing.T) {
+	a, err := NewCloudflareTURN(testCFKeyID, testCFToken, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewCloudflareTURN(testCFKeyID, testCFToken, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.httpClient() != b.httpClient() {
+		t.Error("default HTTP client is not reused across calls")
+	}
 }
 
 // The server hands out Cloudflare's credentials the way it hands out

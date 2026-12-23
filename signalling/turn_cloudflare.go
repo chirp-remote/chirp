@@ -25,6 +25,8 @@ const (
 	maxCloudflareReply = 64 << 10
 )
 
+var defaultCloudflareClient = &http.Client{Timeout: 5 * time.Second}
+
 // CloudflareTURN mints credentials with a Cloudflare Realtime TURN key
 // (developers.cloudflare.com/realtime/turn/generate-credentials). The key's
 // secret stays here: only the credentials it generates reach a client, and
@@ -49,6 +51,9 @@ func NewCloudflareTURN(keyID, apiToken string, ttl time.Duration) (*CloudflareTU
 	}
 	if !isAlphanumeric(keyID) {
 		return nil, errors.New("turn: a Cloudflare TURN key ID is letters and digits")
+	}
+	if ttl != 0 && ttl < time.Second {
+		return nil, errors.New("turn: a Cloudflare TURN TTL must be zero or at least 1s")
 	}
 	return &CloudflareTURN{BaseURL: cloudflareAPI, TTL: ttl, keyID: keyID, apiToken: apiToken}, nil
 }
@@ -102,7 +107,7 @@ func (c *CloudflareTURN) httpClient() *http.Client {
 	if c.Client != nil {
 		return c.Client
 	}
-	return &http.Client{Timeout: 5 * time.Second}
+	return defaultCloudflareClient
 }
 
 type iceServer struct {
@@ -130,10 +135,14 @@ func readCloudflareCredential(body io.Reader, ttl int) (TURNCredential, error) {
 
 func (s iceServer) turnCredential(ttl int) (TURNCredential, bool) {
 	urls := turnURLsOf(s.URLs)
-	if s.Username == "" || s.Credential == "" || len(urls) == 0 {
+	if len(urls) == 0 || !s.hasLogin() {
 		return TURNCredential{}, false
 	}
 	return TURNCredential{URLs: urls, Username: s.Username, Credential: s.Credential, ExpiresIn: ttl}, true
+}
+
+func (s iceServer) hasLogin() bool {
+	return s.Username != "" && s.Credential != ""
 }
 
 func turnURLsOf(all []string) []string {
