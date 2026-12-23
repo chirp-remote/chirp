@@ -70,7 +70,7 @@ jobs:
           check-latest: true
 
       # cmd/chirp draws its window with Fyne, which needs cgo and the system's
-      # OpenGL, X11 and Wayland headers to build (HANDOFF §5.6). Autobuild
+      # OpenGL, X11 and Wayland headers to build. Autobuild
       # compiles it, so the headers go in first.
       - name: Install Fyne's build dependencies
         run: |

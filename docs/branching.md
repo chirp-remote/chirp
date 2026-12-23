@@ -131,8 +131,7 @@ The maintainer's decision:
 - When a second maintainer joins with write access, raise
   `required_approving_review_count` to 1.
 
-Nothing pushes directly to a protected branch. The `HANDOFF.md` snapshot is
-checked in CI instead of being committed by a bot, so no bot needs a bypass.
+Nothing pushes directly to a protected branch, so no bot needs a bypass.
 
 ### Before trunk-based development
 

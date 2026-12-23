@@ -56,7 +56,7 @@ jobs:
           cache: false
 
       # cmd/chirp draws its window with Fyne, which needs cgo and the system's
-      # OpenGL, X11 and Wayland headers to build (HANDOFF §5.6). Every later
+      # OpenGL, X11 and Wayland headers to build. Every later
       # step that loads cmd/chirp -- build, vet, lint, tests, gosec,
       # govulncheck -- compiles it, so the headers go in first.
       - name: Install Fyne's build dependencies
@@ -171,18 +171,6 @@ jobs:
           go test -run='^$' -fuzz='^FuzzParsePrefixes$' -fuzztime=4s ./signalling
           go test -run='^$' -fuzz='^FuzzForwardedFor$' -fuzztime=4s ./signalling
           go test -run='^$' -fuzz='^FuzzRelayTyped$' -fuzztime=4s ./signalling
-
-      # HANDOFF.md's snapshot block is generated from the tree. Checked here
-      # rather than committed by a bot: a workflow pushing to main would need a
-      # bypass of the branch protection in .github/rulesets/. See docs/branching.md.
-      - name: HANDOFF.md snapshot is current
-        run: |
-          ./scripts/gen-handoff.sh HANDOFF.md
-          if ! git diff --exit-code --stat -- HANDOFF.md; then
-            echo "::error::HANDOFF.md's snapshot is out of date. Run ./scripts/gen-handoff.sh and commit the result."
-            git diff -- HANDOFF.md
-            exit 1
-          fi
 
       # chirp.exe's version information, icon and manifest are compiled into
       # a committed .syso. Regenerated here, like the files above, so an edit

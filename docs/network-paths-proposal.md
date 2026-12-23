@@ -93,18 +93,16 @@ allocation to a registration.
 Abuse is bounded by registrations: one origin holds at most 30 peers
 (`DefaultMaxPeersPerOrigin`), so at most 30 × 8 credentials an hour, each
 capped by `max-bps`, all capped by `bps-capacity`. TURN carries every byte of
-a relayed session, so on the reference deployment the caps come from its host uplink, not from a
-round number.
+a relayed session, so the caps come from the host's uplink, not from a round
+number.
 
 coturn reserves an allocation's whole `max-bps` against `bps-capacity` when it
 opens, whatever it then carries, and hands it back only once the client's
-session closes, a few minutes after the allocation ends. Sized to half the
-uplink, the reference node's cap held five allocations: two relayed sessions,
-after which coturn refused every allocation with
-`486 Allocation Bandwidth Quota Reached`. So `bps-capacity` is set as a number
-of sessions, two allocations of `max-bps` each, and since a shared screen sends
-far less than VP8's ceiling that number is sized from what sessions really
-send.
+session closes, a few minutes after the allocation ends. A cap sized to the
+uplink alone therefore refuses allocations (`486 Allocation Bandwidth Quota
+Reached`) long before the link is full. So `bps-capacity` is set as a number of
+sessions, two allocations of `max-bps` each, and since a shared screen sends far
+less than VP8's ceiling that number is sized from what sessions really send.
 
 ### A session outlives its credential
 

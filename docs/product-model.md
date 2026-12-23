@@ -288,7 +288,7 @@ Nostr, and a code or a link returns exactly that, with nothing relayed. With
 asked they run the PAKE over the code's four secret digits, which this Chirp
 makes and the server never sees: the code reads `482-913-5071`, and each end
 comes out with the other's key, which signs the session that follows.
-`HANDOFF.md` §4.5 to §4.8 describe the endpoints and the known limits.
+[protocol.md](protocol.md) describes the endpoints and the known limits.
 
 ---
 

@@ -53,7 +53,7 @@ web/static/js/*.map
 .design/
 
 # The superseded Nest join page, kept locally for reference (not part of the
-# product model; see HANDOFF.md §5)
+# product model)
 nest/
 
 # Generated from go.mod by scripts/gen-third-party-notices.sh. Not committed:

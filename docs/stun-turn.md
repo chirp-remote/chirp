@@ -167,7 +167,7 @@ not TURN, is the component that has to be trusted (`docs/product-model.md`,
   Chirp already must not rely on it.
 - **barahn/remotekit#64:** generating ephemeral TURN credentials.
 - **A TURN relay that ships with Chirp** is still on the roadmap (`README.md`,
-  *What is not here yet*; `HANDOFF.md` §5). Until it exists, this page is the
+  *What is not here yet*). Until it exists, this page is the
   answer: document, do not vendor.
 
 ---

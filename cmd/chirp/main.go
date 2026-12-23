@@ -314,7 +314,7 @@ func clipboardAlert(ev stream.ClipboardEvent) (ui.Alert, bool) {
 
 // newRunner builds the runner for a session its owner has allowed.
 //
-// remotekit's runner enforces consent, not Chirp (HANDOFF §5.5): it is granted
+// remotekit's runner enforces consent, not Chirp (barahn/chirp#20): it is granted
 // exactly what the owner allowed in the prompt, and withholds the screen until
 // then. The screen goes over WebRTC only: the JPEG fallback through the relay
 // is refused, since Chirp's viewer never uses it and the relay could see every
