@@ -218,6 +218,10 @@ jobs:
   # Fyne needs cgo, and cgo does not cross-compile from Linux. Linux itself
   # is covered by the job above. harden-runner observes Linux runners only,
   # so it is not here.
+  #
+  # The macOS runner is Intel: GitHub has too few hosted arm64 ones, and drops
+  # a job that has waited about 15 minutes for one. Apple's clang builds the
+  # arm64 half there too, in its own step below.
   binary:
     name: Build cmd/chirp (${{ matrix.os }})
     needs: test
@@ -228,7 +232,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ windows-latest, macos-latest ]
+        os: [ windows-latest, macos-26-intel ]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -246,6 +250,14 @@ jobs:
         env:
           CGO_ENABLED: 1
         run: go build -o chirp-bin ./cmd/chirp
+
+      - name: Build for Apple silicon
+        if: runner.os == 'macOS'
+        env:
+          CGO_ENABLED: 1
+          GOARCH: arm64
+          CC: clang -arch arm64
+        run: go build -o chirp-arm64 ./cmd/chirp
 
       # The release's macOS packaging, end to end, with a throwaway
       # certificate instead of the release one, whose key CI never sees.
