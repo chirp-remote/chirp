@@ -145,6 +145,8 @@ cmd/chirp-status/main.go
 cmd/chirp/appid_test.go
 cmd/chirp/clipsync.go
 cmd/chirp/clipsync_test.go
+cmd/chirp/defaults.go
+cmd/chirp/defaults_test.go
 cmd/chirp/downloads.go
 cmd/chirp/downloads_other.go
 cmd/chirp/downloads_test.go
@@ -280,6 +282,11 @@ docs/stun-turn.md
 docs/ux.md
 go.mod
 go.sum
+internal/front/defaults_gen.go
+internal/front/front.go
+internal/front/front_test.go
+internal/front/seal/main.go
+internal/front/testdata/print/main.go
 internal/testnet/testnet.go
 internal/testnet/testnet_test.go
 network/servers.json
@@ -346,6 +353,8 @@ github.com/barahn/chirp/cmd/chirp/winres
 github.com/barahn/chirp/cmd/chirp/winres/icon
 github.com/barahn/chirp/cmd/chirp-relay
 github.com/barahn/chirp/cmd/chirp-status
+github.com/barahn/chirp/internal/front
+github.com/barahn/chirp/internal/front/seal
 github.com/barahn/chirp/internal/testnet
 github.com/barahn/chirp/node
 github.com/barahn/chirp/scripts/macapp
@@ -369,6 +378,8 @@ ok  	github.com/barahn/chirp/cmd/chirp/winres
 ?   	github.com/barahn/chirp/cmd/chirp/winres/icon	[no test files]
 ok  	github.com/barahn/chirp/cmd/chirp-relay
 ?   	github.com/barahn/chirp/cmd/chirp-status	[no test files]
+ok  	github.com/barahn/chirp/internal/front
+?   	github.com/barahn/chirp/internal/front/seal	[no test files]
 ok  	github.com/barahn/chirp/internal/testnet
 ok  	github.com/barahn/chirp/node
 ok  	github.com/barahn/chirp/scripts/macapp
