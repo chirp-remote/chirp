@@ -72,6 +72,58 @@ func ForwardedFor(trusted []netip.Prefix) func(*http.Request) string {
 	}
 }
 
+// ClientIPFromHeader returns a Server.ClientIP that reads one header holding
+// one address, as a CDN or tunnel in front of the relay sets it
+// (CF-Connecting-IP), instead of the X-Forwarded-For list.
+//
+// As with ForwardedFor, only a peer in trusted -- or a Unix socket -- is
+// believed: from any other address the origin is the connection's own, so a
+// client that sets the header itself gains nothing. Name a header only when
+// the proxy in front of the relay overwrites it on every request.
+func ClientIPFromHeader(trusted []netip.Prefix, header string) func(*http.Request) string {
+	return func(r *http.Request) string {
+		if !fromTrustedPeer(r, trusted) {
+			return peerAddress(r)
+		}
+		a, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get(header)))
+		if err != nil {
+			return peerAddress(r)
+		}
+		return a.Unmap().String()
+	}
+}
+
+func peerAddress(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	if a, err := netip.ParseAddr(host); err == nil {
+		return a.Unmap().String()
+	}
+	return host
+}
+
+// fromTrustedPeer reports whether the connection itself comes from a trusted
+// proxy: one in trusted, or a Unix socket, which has no IP address.
+func fromTrustedPeer(r *http.Request, trusted []netip.Prefix) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	peer, err := netip.ParseAddr(host)
+	if err != nil {
+		return true
+	}
+	peer = peer.Unmap()
+	for _, p := range trusted {
+		if p.Contains(peer) {
+			return true
+		}
+	}
+	return false
+}
+
 // ParsePrefixes parses a comma-separated list of CIDR prefixes or single
 // addresses, as an operator writes trusted proxies on a command line. A bare
 // address is the prefix holding just that address.

@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         continue-on-error: true
         with:
           egress-policy: audit
@@ -67,7 +67,8 @@ jobs:
       - name: Build
         run: |
           mkdir -p dist
-          CGO_ENABLED=1 go build -trimpath -ldflags='-s -w' -o dist/chirp-linux-amd64 ./cmd/chirp
+          front="$(go run ./internal/front/seal)"
+          CGO_ENABLED=1 go build -trimpath -ldflags="-s -w $front" -o dist/chirp-linux-amd64 ./cmd/chirp
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOARCH=$arch go build -trimpath -ldflags='-s -w' -o "dist/chirp-relay-linux-$arch" ./cmd/chirp-relay
           done
@@ -118,7 +119,8 @@ jobs:
           CGO_ENABLED: 1
         run: |
           mkdir -p dist
-          go build -trimpath -ldflags='-s -w -H windowsgui' -o dist/chirp-windows-amd64.exe ./cmd/chirp
+          front="$(go run ./internal/front/seal)"
+          go build -trimpath -ldflags="-s -w -H windowsgui $front" -o dist/chirp-windows-amd64.exe ./cmd/chirp
 
       - name: Vulnerability Check (govulncheck -mode=binary)
         shell: bash
@@ -161,8 +163,9 @@ jobs:
           CGO_ENABLED: 1
         run: |
           mkdir -p build dist
-          GOARCH=amd64 CC='clang -arch x86_64' go build -trimpath -ldflags='-s -w' -o build/chirp-amd64 ./cmd/chirp
-          GOARCH=arm64 CC='clang -arch arm64' go build -trimpath -ldflags='-s -w' -o build/chirp-arm64 ./cmd/chirp
+          front="$(go run ./internal/front/seal)"
+          GOARCH=amd64 CC='clang -arch x86_64' go build -trimpath -ldflags="-s -w $front" -o build/chirp-amd64 ./cmd/chirp
+          GOARCH=arm64 CC='clang -arch arm64' go build -trimpath -ldflags="-s -w $front" -o build/chirp-arm64 ./cmd/chirp
           lipo -create -output build/chirp-universal build/chirp-amd64 build/chirp-arm64
           lipo -info build/chirp-universal
           vtool -show-build build/chirp-universal | grep minos
@@ -219,7 +222,7 @@ jobs:
       id-token: write     # Sigstore's keyless signing, and the attestations
       attestations: write # build provenance for each binary
     steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         continue-on-error: true
         with:
           egress-policy: audit
@@ -252,7 +255,7 @@ jobs:
         run: |
           sha256sum -- * | tee SHA256SUMS
 
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       # Keyless: the signature binds SHA256SUMS to this workflow at this tag,
       # through GitHub's OIDC token, with no key to keep.

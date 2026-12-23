@@ -22,12 +22,14 @@ jobs:
     name: Build, Test & SAST
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      desktop: ${{ steps.changes.outputs.desktop }}
     steps:
       # Audit mode: harden-runner records what each job talks to without
       # blocking it. Read the egress report on a few green runs, then turn this
       # to `block` with an allowlist -- flipping it blind breaks the module
       # proxy, the linter and the action downloads all at once.
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         # An observer must not be able to fail the build it observes. In audit
         # mode this step blocks nothing, so if the agent cannot start -- as on a
         # private repository its tier does not cover -- the job goes on without
@@ -199,12 +201,30 @@ jobs:
       - name: Vulnerability Check (govulncheck)
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...
 
+      - name: Check whether desktop build files changed
+        id: changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --name-only "${BASE_SHA}...${HEAD_SHA}" | grep -qE '^(cmd/chirp/|internal/|client/|network/|node/|session/|signalling/|scripts/|go\.mod$|go\.sum$|\.github/workflows/ci\.yml$)'; then
+            echo "desktop=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "desktop=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # cmd/chirp on the systems it ships for, each on its own kind of runner:
   # Fyne needs cgo, and cgo does not cross-compile from Linux. Linux itself
   # is covered by the job above. harden-runner observes Linux runners only,
   # so it is not here.
   binary:
     name: Build cmd/chirp (${{ matrix.os }})
+    needs: test
+    if: github.event_name != 'pull_request' || needs.test.outputs.desktop == 'true'
+    concurrency:
+      group: ci-binary-${{ matrix.os }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix:

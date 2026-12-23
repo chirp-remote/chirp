@@ -127,7 +127,7 @@ func turnClient(addr, user, pass string) (*turn.Client, error) {
 	return c, nil
 }
 
-func allocate(t *testing.T, addr string, cred turnCredential) (net.PacketConn, error) {
+func allocate(t *testing.T, addr string, cred TURNCredential) (net.PacketConn, error) {
 	t.Helper()
 	c, err := turnClient(addr, cred.Username, cred.Credential)
 	if err != nil {
