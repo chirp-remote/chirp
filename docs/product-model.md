@@ -283,9 +283,9 @@ relay that sees the codes (the arrangement decision 5 replaces): a running Chirp
 whoever redeems the code opens a session to control it, and consent is asked
 of the owner over its own socket. It also offers the lookup that decision 5
 reduces the public server to: an owner registers how it can be reached over
-Nostr, and a code or a link returns exactly that, with nothing relayed. With
-`-nostr`, the two Chirps then meet over Nostr relays, and before anyone is
-asked they run the PAKE over the code's four secret digits, which this Chirp
+Nostr, and a code or a link returns exactly that, with nothing relayed. On
+Chirp's default server, or with `-nostr`, the two Chirps then meet over Nostr
+relays, and before anyone is asked they run the PAKE over the code's four secret digits, which this Chirp
 makes and the server never sees: the code reads `482-913-5071`, and each end
 comes out with the other's key, which signs the session that follows.
 [protocol.md](protocol.md) describes the endpoints and the known limits.
