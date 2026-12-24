@@ -44,7 +44,7 @@ const (
 // NewFor is how long a member counts as new after it was added.
 const NewFor = 30 * 24 * time.Hour
 
-// Server is one member of the network, as network/servers.json lists it.
+// Server is one member of the network, as the registry (servers.json) lists it.
 type Server struct {
 	ID        string  `json:"id"`
 	Kind      Kind    `json:"kind"`

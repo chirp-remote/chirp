@@ -17,7 +17,7 @@
 //
 // Usage:
 //
-//	chirp-status -servers network/servers.json -db /var/lib/chirp-status/status.db
+//	chirp-status -servers servers.json -db /var/lib/chirp-status/status.db
 //
 // Each flag can also be set in the environment: CHIRP_STATUS_ADDR,
 // CHIRP_STATUS_SERVERS, CHIRP_STATUS_DB, CHIRP_STATUS_VANTAGE and
@@ -40,7 +40,7 @@ import (
 
 func main() {
 	addr := flag.String("addr", envOr("CHIRP_STATUS_ADDR", "localhost:8081"), "address to listen on, host:port")
-	servers := flag.String("servers", envOr("CHIRP_STATUS_SERVERS", "network/servers.json"), "the registry of the network's servers")
+	servers := flag.String("servers", envOr("CHIRP_STATUS_SERVERS", "servers.json"), "the registry of the network's servers")
 	db := flag.String("db", envOr("CHIRP_STATUS_DB", "chirp-status.db"), "the SQLite database the probes are kept in")
 	vantage := flag.String("vantage", envOr("CHIRP_STATUS_VANTAGE", "primary"), "a name for the place this service probes from")
 	origin := flag.String("allow-origin", envOr("CHIRP_STATUS_ALLOW_ORIGIN", "https://usechirp.app"),

@@ -9,10 +9,10 @@
 #       install.sh              deploy/status/install.sh
 #       chirp-status.service    deploy/status/
 #       status.env              deploy/status/
-#       servers.json            network/servers.json
 #
 # Usage: scripts/build-status.sh [amd64|arm64 ...]   (default: amd64)
 #
+# The list of servers is not in it: install.sh takes it with --servers.
 # docs/status-service.md shows where it goes.
 #
 # SPDX-License-Identifier: AGPL-3.0-only
@@ -42,7 +42,6 @@ for arch in "${ARCHES[@]}"; do
 		go build -trimpath -ldflags='-s -w' -o "$stage/chirp-status" ./cmd/chirp-status
 
 	cp deploy/status/install.sh deploy/status/chirp-status.service deploy/status/status.env "$stage/"
-	cp network/servers.json "$stage/"
 
 	tar -C bin -czf "bin/$name.tar.gz" "$name"
 	rm -rf "$stage"

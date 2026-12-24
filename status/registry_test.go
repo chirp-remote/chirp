@@ -70,8 +70,8 @@ func TestLoadServersRefusesUnknownFields(t *testing.T) {
 	}
 }
 
-func TestTheShippedRegistryLoads(t *testing.T) {
-	if _, err := LoadServers("../network/servers.json"); err != nil {
+func TestAnExampleRegistryLoads(t *testing.T) {
+	if _, err := LoadServers("testdata/servers.json"); err != nil {
 		t.Fatal(err)
 	}
 }

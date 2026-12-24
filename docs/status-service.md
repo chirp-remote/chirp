@@ -38,8 +38,8 @@ tar xzf chirp-status-*-linux-amd64.tar.gz && cd chirp-status-*-linux-amd64 && ./
 place or a provider, never the machine's address.
 
 `install.sh` installs the binary and the unit, writes
-`/etc/chirp-status/status.env` the first time only, installs the list every
-time, restarts the service and checks it answers on `127.0.0.1:8081`. If it
+`/etc/chirp-status/status.env` the first time only, installs the list given
+with `--servers` (an upgrade without it keeps the one there), restarts the service and checks it answers on `127.0.0.1:8081`. If it
 does not, it puts back the previous binary and list.
 
 The service runs as a user systemd makes for it each start, in the same
@@ -91,7 +91,7 @@ install -m 0644 servers.json /etc/chirp-status/servers.json && systemctl restart
 ```
 
 If the new list is invalid, the service refuses to start and says which entry
-and why: `journalctl -u chirp-status`. Running `install.sh` from a new bundle
+and why: `journalctl -u chirp-status`. Running `install.sh` with `--servers`
 does the same and puts the old list back on failure.
 
 ## What to keep
