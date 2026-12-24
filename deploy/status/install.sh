@@ -9,8 +9,8 @@
 #
 #   - installs the binary as /usr/local/bin/chirp-status and the unit;
 #   - writes /etc/chirp-status/status.env the first time only;
-#   - installs servers.json, the network's list, every time: the repository
-#     is its source, so an upgrade brings the list as it is there;
+#   - installs the list of servers given with --servers. Without it, an
+#     upgrade keeps the list the machine has;
 #   - restarts the service and checks it answers. If it does not, it puts
 #     back what was there before.
 #
@@ -28,7 +28,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BINARY=""
-SERVERS="$HERE/servers.json"
+SERVERS=""
 VANTAGE=""
 
 usage() {
@@ -51,7 +51,11 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "run as root"
 [ -n "$BINARY" ] || usage
 [ -f "$BINARY" ] || die "no binary at $BINARY"
-[ -f "$SERVERS" ] || die "no servers.json at $SERVERS"
+if [ -n "$SERVERS" ]; then
+	[ -f "$SERVERS" ] || die "no list of servers at $SERVERS"
+else
+	[ -f /etc/chirp-status/servers.json ] || die "no list of servers yet: give one with --servers"
+fi
 [ -f "$HERE/chirp-status.service" ] || die "run from the bundle: chirp-status.service is missing"
 command -v systemctl >/dev/null || die "systemd is required"
 command -v curl >/dev/null || die "curl is required: apt-get install curl"
@@ -80,9 +84,13 @@ else
 	install -m 0644 "$HERE/status.env" /etc/chirp-status/status.env
 	[ -z "$VANTAGE" ] || sed -i "s|^CHIRP_STATUS_VANTAGE=.*|CHIRP_STATUS_VANTAGE=\"$VANTAGE\"|" /etc/chirp-status/status.env
 fi
-install -m 0644 "$SERVERS" /etc/chirp-status/servers.json.new
-mv -f /etc/chirp-status/servers.json.new /etc/chirp-status/servers.json
-log "Installed the list of $(grep -c '"id"' /etc/chirp-status/servers.json || true) servers"
+if [ -n "$SERVERS" ]; then
+	install -m 0644 "$SERVERS" /etc/chirp-status/servers.json.new
+	mv -f /etc/chirp-status/servers.json.new /etc/chirp-status/servers.json
+	log "Installed the list of $(grep -c '"id"' /etc/chirp-status/servers.json || true) servers"
+else
+	log "Keeping the existing /etc/chirp-status/servers.json"
+fi
 
 systemctl daemon-reload
 systemctl enable chirp-status.service >/dev/null

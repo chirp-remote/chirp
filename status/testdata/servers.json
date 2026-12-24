@@ -1,0 +1,14 @@
+{
+  "servers": [
+    {
+      "id": "node-one",
+      "kind": "node",
+      "url": "https://node.example.org",
+      "operator": "Example",
+      "github": "example-ops",
+      "region": "ZZ",
+      "behind_cdn": false,
+      "added": "2026-10-01"
+    }
+  ]
+}

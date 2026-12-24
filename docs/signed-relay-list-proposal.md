@@ -191,9 +191,9 @@ alone were chosen.
 The signed artefact is `network.json`: the members a Chirp may use. It is
 derived from two inputs that already exist:
 
-- **Membership** from `network/servers.json` in this repository: who has been
-  admitted, by a pull request the maintainer merged (*Membership* in the
-  status proposal).
+- **Membership** from the registry (`servers.json`), which the project keeps
+  with its deployment and does not publish: who the maintainer has admitted
+  (*Membership* in the status proposal).
 - **State** from the status service: which of those members are active and
   conforming right now (*Conformance*, *Versions*, *Alerts*). A suspended,
   non-conforming or out-of-date member is left out.
@@ -206,7 +206,7 @@ The list carries only what a Chirp needs to pick a server and check it:
   "serial": 4182,
   "issued": "2026-11-16T12:00:00Z",
   "expires": "2026-11-23T12:00:00Z",
-  "source": "https://github.com/chirp-remote/chirp/blob/<commit>/network/servers.json",
+  "source": "<registry revision>",
   "members": [
     {"id": "node-sp-01", "kind": "node", "url": "https://relay.example.org", "node_key": "ed25519:…"},
     {"id": "nostr-a", "kind": "nostr", "url": "wss://nostr.example.net"},
@@ -216,7 +216,7 @@ The list carries only what a Chirp needs to pick a server and check it:
 ```
 
 Operator names, contacts, GitHub handles, regions and uptime figures are not
-in it. They are public on the page already, but a Chirp has no use for them,
+in it. A Chirp has no use for them,
 and anything in the list is something a client has to parse and a signature
 has to cover.
 
@@ -239,7 +239,7 @@ else:
 - `format` names the schema. A Chirp rejects a format it does not know rather
   than guessing.
 
-Anyone with the same `servers.json` commit and the same state can rebuild the
+Whoever holds the same registry revision and the same state can rebuild the
 bytes and check that the published list is the one they would have made.
 
 ### The daily exports are a different artefact
@@ -262,7 +262,7 @@ gets one with `id-token: write`; a long-running status service on a VPS, or
 the Cloudflare Worker in `chirp-status`, does not. So the signature does not
 come from the service. It comes from a scheduled workflow that:
 
-1. checks out `network/servers.json` from `barahn/chirp` at a named commit;
+1. reads the registry at a named revision;
 2. reads the status service's current state for those members (the same
    `GET /v1/servers` the page reads);
 3. builds the canonical list, with a `serial` one above the last published
