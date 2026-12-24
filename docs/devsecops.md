@@ -30,7 +30,7 @@ not CLA acceptance, and that external pull requests are not merged yet.
 
 | Workflow | Runs on | Gate |
 | --- | --- | --- |
-| `ci.yml` | push and PR to `main`, tags | DCO, licence gate, build, vet, cross-compile, lint, `go test -race`, a few seconds of fuzzing per parser of untrusted input, `HANDOFF.md` snapshot, gosec, govulncheck; separately, the relay's container image, deploy scripts and Quadlet units |
+| `ci.yml` | push and PR to `main`, tags | DCO, licence gate, build, vet, cross-compile, lint, `go test -race`, a few seconds of fuzzing per parser of untrusted input, gosec, govulncheck; separately, the relay's container image, deploy scripts and Quadlet units |
 | `codeql.yml` | push and PR, weekly — **when `CODE_SCANNING` is set** | CodeQL `security-extended` for Go |
 | `zizmor.yml` | push and PR, weekly | `zizmor` (SARIF when `CODE_SCANNING` is set, annotations otherwise) and `actionlint` over workflows and `dependabot.yml` |
 | `secret-scan.yml` | push and PR, weekly | gitleaks over the PR commit range, or the tree and full history |
@@ -162,11 +162,7 @@ repository went public. usechirp.app's own settings left with the site; see
 
 usechirp.app moved to
 [chirp-remote/chirp-site](https://github.com/chirp-remote/chirp-site) on
-2026-11-14, with everything that protects it: the Cloudflare proxy and the
-headers it adds, the features that must not rewrite the pages, the live check,
-the `github-pages` environment, and how to move the domain. Its
-[docs/website.md](https://github.com/chirp-remote/chirp-site/blob/main/docs/website.md)
-is what this section used to say.
+2026-11-14.
 
 The site still takes two things from here, each pinned to a commit: the fonts
 and the icon `cmd/chirp` embeds, and the link cases in

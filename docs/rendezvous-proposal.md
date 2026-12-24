@@ -5,7 +5,7 @@ merged into remotekit's `develop` in barahn/remotekit#28. The maintainer chose t
 fresh there rather than move Chirp's code, so nothing was relicensed; the same
 behaviours are proven by tests rewritten in remotekit. The two-peer signalling
 relay is not in it yet: it belongs with remotekit's Phase 2 `Signaler`. **Chirp
-has adopted the package** (`HANDOFF.md` §4.5): its own code generation and
+has adopted the package** ([protocol.md](protocol.md)): its own code generation and
 throttle are deleted, and the sections below that name them describe the code
 as it was when this was proposed.
 
@@ -21,8 +21,6 @@ remotekit's own documents already point here:
 
 - `docs/implementation-phases.md`, Phase 2, plans a pluggable `Signaler` with
   transports "including local rendezvous".
-- `HANDOFF.md` says the relay path's value "is rendezvous … and it belongs to
-  Chirp first, not Barahn".
 - `bark` already carries `ConsentRequestPayload` / `ConsentResponsePayload`, and
   Phase 0 plans consent *enforcement* at the agent.
 

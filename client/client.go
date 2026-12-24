@@ -6,7 +6,7 @@
 // and the two sockets a session needs. It draws nothing; cmd/chirp puts a
 // window on it.
 //
-// It speaks the protocol signalling.Server serves (HANDOFF §4.5). It imports
+// It speaks the protocol signalling.Server serves (docs/protocol.md). It imports
 // neither signalling, which is the server, nor Fyne, so it builds without cgo
 // for every platform Chirp ships on.
 package client

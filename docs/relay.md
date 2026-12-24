@@ -24,7 +24,7 @@ no list and no permission: give Chirp its address with `-relay`.
 share link, matches a typed code or an opened link with the Chirp that owns
 it, carries the consent request and answer, and relays the WebRTC offers,
 answers and ICE candidates between the two ends. It is `signalling.Server`
-behind a small `main`, described in `HANDOFF.md` §4.5.
+behind a small `main`, described in [`protocol.md`](protocol.md).
 
 It does **not** carry the session. Screen, input, clipboard and files travel
 over WebRTC, directly between the two Chirps when the network allows it and
@@ -44,7 +44,7 @@ Some properties shape how it is deployed:
   front provides HTTPS and WSS. Every deployment here uses Caddy, which also
   obtains and renews the certificate.
 - **It throttles code guesses per client address**, along with registrations
-  and open sessions (`HANDOFF.md` §4.2, §4.6). Behind a proxy it has to know
+  and open sessions. Behind a proxy it has to know
   which proxy to believe about that address, and no other process may be able
   to pose as that proxy. Otherwise every user shares one budget, or anyone can
   escape it ([How the pieces connect](#how-the-pieces-connect)).
@@ -600,7 +600,7 @@ location / {
 | `-healthcheck` | | | Ask the relay on `-addr` for `/healthz`, and exit 0 if it answers. Used by container health checks. |
 
 A flag on the command line overrides the environment. Code lifetimes,
-throttles and caps are compiled in (`HANDOFF.md` §4.2, §4.6).
+throttles and caps are compiled in.
 
 The relay bounds request bodies itself, at 64 KB (`signalling.MaxBodySize`),
 and WebSocket messages at 1 MiB, so it doesn't depend on a proxy in front to

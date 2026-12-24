@@ -80,7 +80,7 @@ session bar.
 
 **On the machine that shares its code (the owner):**
 
-| State | What the server says (HANDOFF §4.5) | Window | Bird | Tray |
+| State | What the server says ([protocol.md](protocol.md)) | Window | Bird | Tray |
 | --- | --- | --- | --- | --- |
 | Starting | `POST /api/peers` in flight | code placeholder | landing | outline |
 | Ready | registered, owner socket open | code and link | perched, blinks now and then | outline |

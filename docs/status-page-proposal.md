@@ -49,7 +49,7 @@ network, because the page can only be as honest as the rules behind it.
   - **Nodes:** `chirp-relay` instances running in public mode. These are the
     *dedicated* servers: each one is a relay someone has joined to the network.
   - **Nostr relays:** third-party relays the network recommends for signalling
-    (`HANDOFF.md` §4.7).
+    ([protocol.md](protocol.md#signalling-over-nostr)).
   - **TURN servers:** for sessions that cannot connect directly
     ([`stun-turn.md`](stun-turn.md)).
 - **The list** is kept by the project, outside this repository, plus a signed
@@ -75,12 +75,12 @@ is `private`.
 In neither mode may a relay read a session. This holds today only on the
 Nostr path:
 
-- **Nostr path (§4.7, §4.8).** The server sees six routing digits and returns
+- **Nostr path** ([protocol.md](protocol.md)). The server sees six routing digits and returns
   a key. Signalling travels as NIP-59 gift wraps. The PAKE over the four secret
   digits binds the two ends, so a relay that hands out the wrong key fails the
   PAKE. Media and data run over WebRTC (DTLS/SRTP), keyed by fingerprints both
   ends have signed. A TURN server carries only DTLS-encrypted packets.
-- **The trusted relay path (§4.5)** has no PAKE and no signed viewers. The
+- **The trusted relay path** has no PAKE and no signed viewers. The
   relay forwards SDP, including the DTLS fingerprints, between the two ends. A
   hostile relay could swap the fingerprints and sit in the middle. The
   operator is trusted, which the invariant does not allow.
@@ -319,7 +319,7 @@ by the maintainer on 2026-11-16.
 - `-relay`, `-nostr` and `CHIRP_ICE` still override it. Self-hosting needs no
   list and no permission.
 
-This ends "no default relay list" (`HANDOFF.md` §4.7). That is product
+This ends "no default relay list" ([protocol.md](protocol.md#signalling-over-nostr)). That is product
 decision 5's default network, and it should be recorded there when decided.
 
 ## The status service
@@ -404,8 +404,8 @@ sets a policy, and must allow the same for `/status/`.
 2. **The page. Built.** `site/status/` and `site/assets/status.js`: polling,
    both languages, the CSP change, a footer link on every page. Ages are
    measured by the service's clock, read from its `Date` header, not the
-   visitor's. After merging, run `scripts/apply-cloudflare.sh` to load the
-   new rule, or `scripts/check-live-site.sh` fails on `/status/`.
+   visitor's. After merging, load the
+   new header rule, or `scripts/check-live-site.sh` fails on `/status/`.
 3. **Nostr and TURN members**, server-sent events, the conformance suite.
 4. **The relay's public mode. Built:** `-mode public`,
    `/.well-known/chirp-node`, the node key, the trusted path disabled, and a

@@ -31,8 +31,7 @@ const (
 // decoded; a signal from the other end is left in Raw for remotekit to read.
 //
 // Relay messages are hints, not authority: they come from the relay by
-// definition, and nothing security-relevant may rest on them alone (HANDOFF
-// §5.5).
+// definition, and nothing security-relevant may rest on them alone.
 type Message struct {
 	Type    string
 	Role    string          // which end joined or left
