@@ -16,7 +16,6 @@ updates:
     target-branch: main
     commit-message:
       prefix: "build(deps)"
-      include: scope
     labels: [ dependencies, go ]
     groups:
       go-minor-and-patch:
@@ -63,7 +62,6 @@ updates:
     target-branch: main
     commit-message:
       prefix: "build(deps)"
-      include: scope
     labels: [ dependencies, docker ]
     groups:
       images-all:

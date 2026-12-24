@@ -95,6 +95,29 @@ Branch from `main` and open pull requests against `main`. The full model, and th
 branch protection it assumes, is in [docs/branching.md](docs/branching.md) and
 [docs/devsecops.md](docs/devsecops.md).
 
+## Issue and pull request titles
+
+Every title follows `type(scope): description`. The scope is optional, in lower
+case, and names the area touched. Add `!` before the colon for a breaking change.
+
+| Type | For |
+| --- | --- |
+| `feat` | a new capability, or a request for one |
+| `bug` | a defect report; issues only |
+| `fix` | the correction of a defect; pull requests |
+| `docs` | documentation; `docs(decision)` for a decision to be made |
+| `refactor` | a code change with no change in behaviour |
+| `perf` | a performance improvement |
+| `test` | tests only |
+| `build` | the build, packaging and dependencies (`build(deps)`) |
+| `ci` | workflows and their actions (`ci(deps)`) |
+| `style` | formatting only |
+| `chore` | maintenance that fits none of the above |
+| `revert` | the undoing of an earlier change |
+
+The `PR title` check validates pull requests. Issues are not checked, so choose
+the type when opening one.
+
 ## Comments in code
 
 Code should say what it does through its names and structure. Add a comment
