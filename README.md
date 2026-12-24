@@ -29,9 +29,10 @@ Maintained by Fabrintek Engenharia Digital Ltda.
 > [Releases](https://github.com/chirp-remote/chirp/releases) page (with Sigstore
 > signatures and build attestations; see [docs/release.md](docs/release.md)),
 > and sessions have been validated end-to-end across Windows 11 and Linux.
-> Before 1.0, code-signed OS binaries, a TURN relay for strict NATs, and making
-> the blind lookup + Nostr path the default are still to come. [Status](#status)
-> says where each part stands.
+> Before 1.0, code-signed OS binaries, a TURN relay for strict NATs, and a
+> release where the blind lookup + Nostr path is the default (it already is in
+> the current code) are still to come. [Status](#status) says where each part
+> stands.
 
 <p align="center">
   <picture>
@@ -127,22 +128,24 @@ Chirp is in pre-1.0 active development (`v0.5.0` is the latest release).
   the list of its servers and does not publish it. The status service
   measures them and shows each one under a code name, with its state and
   uptime (to run your own relay instead, see
-  [docs/relay.md](docs/relay.md)). That network is not the blind public
-  server below: it runs in private mode, which Chirp's default path needs, so
-  on that path it sees the whole code and the signalling, as any relay does. Signal over Nostr if
-  that matters to you. A relay in public mode (`-mode public`,
-  [docs/relay.md](docs/relay.md)) offers only the blind lookup.
+  [docs/relay.md](docs/relay.md)). The current code uses it for the lookup
+  only and signals over Nostr, so the server gets the first six digits and
+  never the last four. Releases up to `v0.6.0-rc.1` go through the relay
+  unless you give `-nostr`, so there the server sees the whole code and the
+  signalling, as any relay does.
 - **The session layer** — codes, share links, the consent rules, and
   per-network limits on guessing codes. Codes, links and the throttle are
   remotekit's `rendezvous` package; the state machine, consent rules and
   values are Chirp's.
-- **Signalling over Nostr relays** — optional session negotiation and
-  signalling over public Nostr relays with `-nostr` / `CHIRP_NOSTR`, leaving
-  the server only code lookup and blind to signalling traffic. The code then
-  has ten digits, `482-913-5071`: the server sees the first six, and the last
-  four bind the two Chirps through a PAKE, so a relay in the middle cannot
-  pose as either end. Both Chirps keep time by the server's clock, from its
-  answers' `Date`, so a computer whose own clock is off still gets through.
+- **Signalling over Nostr relays** — session negotiation and signalling over
+  public Nostr relays, leaving the server only code lookup and blind to
+  signalling traffic. In the current code it is the default with the default
+  network. With a relay of your own, and in releases up to `v0.6.0-rc.1`, turn
+  it on with `-nostr` / `CHIRP_NOSTR`. The code then has ten digits,
+  `482-913-5071`: the server sees the first six, and the last four bind the two
+  Chirps through a PAKE, so a relay in the middle cannot pose as either end.
+  Both Chirps keep time by the server's clock, from its answers' `Date`, so a
+  computer whose own clock is off still gets through.
 
 **Not here yet:**
 
@@ -154,11 +157,10 @@ Chirp is in pre-1.0 active development (`v0.5.0` is the latest release).
   (barahn/chirp#69).
 - **A TURN relay.** Until Chirp ships one, self-hosting means bringing your
   own STUN/TURN (coturn works): see [docs/stun-turn.md](docs/stun-turn.md).
-- **The blind default network.** When Chirp's default network is
-  finished, it will be blind by default: it finds the other machine from the
-  first part of the code, and never sees the rest of it or a single signalling
-  message ([decision 5](docs/product-model.md)). The parts it needs, Nostr
-  signalling (`-nostr`) and the PAKE, are in.
+- **A release that is blind by default.** The default network finds the other
+  machine from the first part of the code, and never sees the rest of it or a
+  single signalling message ([decision 5](docs/product-model.md)). The current
+  code works this way; no release does yet.
 
 Planned work is in this repository's issues and the
 [Chirp roadmap](https://github.com/orgs/chirp-remote/projects/1) project.
@@ -188,8 +190,8 @@ has no TURN yet: it needs per-session credentials (barahn/remotekit#64). With
 a relay of your own, Chirp uses no STUN server unless given one with
 `CHIRP_ICE` ([docs/stun-turn.md](docs/stun-turn.md)).
 
-To signal over Nostr instead, and get the ten-digit code, give both Chirps
-the same Nostr relays:
+To signal over Nostr with a relay of your own, and get the ten-digit code, give
+both Chirps the same Nostr relays:
 
 ```sh
 CHIRP_RELAY=http://localhost:8080 CHIRP_NOSTR=wss://nostr.example.net go run ./cmd/chirp

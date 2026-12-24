@@ -319,8 +319,9 @@ by the maintainer on 2026-11-16.
 - `-relay`, `-nostr` and `CHIRP_ICE` still override it. Self-hosting needs no
   list and no permission.
 
-This ends "no default relay list" ([protocol.md](protocol.md#signalling-over-nostr)). That is product
-decision 5's default network, and it should be recorded there when decided.
+This replaces the Nostr relays built into Chirp
+([protocol.md](protocol.md#signalling-over-nostr)). That is product decision 5's
+default network, and it should be recorded there when decided.
 
 ## The status service
 
