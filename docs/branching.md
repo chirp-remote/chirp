@@ -45,10 +45,16 @@ Required checks: `Build, Test & SAST` (build, vet, lint, `-race` tests, DCO,
 third-party licences, gosec, govulncheck), `gitleaks`, `Analyze (Go)` (CodeQL),
 `Review dependency changes`, `Relay image & deploy files` (the relay's image
 builds and serves, its deploy scripts pass shellcheck, its Quadlet units generate;
-[relay.md](relay.md)), and `Design hold` (see below). CodeQL and dependency review run only while the
+[relay.md](relay.md)), `zizmor & actionlint` (the workflow audit), and `Design
+hold` (see below). Each one counts only when GitHub Actions reports it. CodeQL and dependency review run only while the
 `CODE_SCANNING` variable is set — see [devsecops.md](devsecops.md). Where it is
 not set they are skipped, and a skipped required check counts as passing, so they
 enforce nothing there.
+
+`main` also requires code scanning results from CodeQL and zizmor: a pull request
+that adds a security alert of high or critical severity cannot merge until the
+alert is fixed or dismissed. Unlike a skipped check, a missing result blocks the
+merge, so a copy where `CODE_SCANNING` is not set must drop this rule.
 
 `bypass_actors` is empty on all rulesets, on purpose: the rules bind administrators
 too.

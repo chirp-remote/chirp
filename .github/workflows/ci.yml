@@ -234,10 +234,23 @@ jobs:
           check-latest: true
           cache: false
 
+      # On macOS this step takes about 3 minutes, but has been seen to stall
+      # until the job's time limit. There it is cut short and tried once more;
+      # a genuine build error fails the second attempt too. -v shows how far
+      # a stalled build got.
       - name: Build
+        id: build
+        timeout-minutes: ${{ runner.os == 'macOS' && 7 || 20 }}
+        continue-on-error: ${{ runner.os == 'macOS' }}
         env:
           CGO_ENABLED: 1
-        run: go build -o chirp-bin ./cmd/chirp
+        run: go build -v -o chirp-bin ./cmd/chirp
+
+      - name: Build, second attempt
+        if: steps.build.outcome != 'success'
+        env:
+          CGO_ENABLED: 1
+        run: go build -v -o chirp-bin ./cmd/chirp
 
       - name: Build for Apple silicon
         if: runner.os == 'macOS'

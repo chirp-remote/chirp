@@ -44,28 +44,55 @@
         "do_not_enforce_on_create": false,
         "required_status_checks": [
           {
-            "context": "Build, Test & SAST"
+            "context": "Build, Test & SAST",
+            "integration_id": 15368
           },
           {
-            "context": "gitleaks"
+            "context": "gitleaks",
+            "integration_id": 15368
           },
           {
-            "context": "Analyze (Go)"
+            "context": "Analyze (Go)",
+            "integration_id": 15368
           },
           {
-            "context": "Review dependency changes"
+            "context": "Review dependency changes",
+            "integration_id": 15368
           },
           {
-            "context": "Relay image & deploy files"
+            "context": "Relay image & deploy files",
+            "integration_id": 15368
           },
           {
-            "context": "Design hold"
+            "context": "Design hold",
+            "integration_id": 15368
+          },
+          {
+            "context": "zizmor & actionlint",
+            "integration_id": 15368
           }
         ]
       }
     },
     {
       "type": "required_signatures"
+    },
+    {
+      "type": "code_scanning",
+      "parameters": {
+        "code_scanning_tools": [
+          {
+            "tool": "CodeQL",
+            "alerts_threshold": "none",
+            "security_alerts_threshold": "high_or_higher"
+          },
+          {
+            "tool": "zizmor",
+            "alerts_threshold": "none",
+            "security_alerts_threshold": "high_or_higher"
+          }
+        ]
+      }
     }
   ]
 }

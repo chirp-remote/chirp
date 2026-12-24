@@ -92,9 +92,12 @@ routing digits; the four secret ones are the owner's Chirp's own ([The PAKE](#th
 
 ## Signalling over Nostr
 
-With `Client.Nostr` set (via `-nostr` or `CHIRP_NOSTR`, a comma-separated list
-of Nostr relay URLs), Chirp shifts signalling from the server to public Nostr
-relays:
+With `Client.Nostr` set, Chirp shifts signalling from the server to public Nostr
+relays. `cmd/chirp` sets it from `-nostr` or `CHIRP_NOSTR`, a comma-separated
+list of Nostr relay URLs. Given neither and no relay of its own, it uses the
+default server with a built-in list (`withDefaults`, `cmd/chirp/defaults.go`).
+Releases up to `v0.6.0-rc.1` have no such list and take the relay path unless
+`-nostr` is given.
 
 1. **Owner (`nostrOwner`):** When registered, the owner listens on the
    configured Nostr relays under a key generated for that registration
@@ -137,7 +140,8 @@ relays:
   the owner listens again under a new key and registers it, and a session in
   progress ends. **NIP-42 auth** (barahn/remotekit#71) is not supported, so
   relays that require it cannot be used.
-- **No default relay list.** `-nostr` must be given.
+- **The default list is only for the default server.** With `-relay`, `-nostr`
+  must be given.
 - **The key lives for a registration**, not for one session: it changes with
   every new code asked for (and after a session, which asks for one), and
   when the relays drop.
@@ -176,7 +180,8 @@ barahn/remotekit#96. The link carries its own four after a dot
    counts as failed.
 5. **The relay path is unchanged:** it has no PAKE and no signed viewers, so
    the relay is trusted with the session (`docs/product-model.md`). A Chirp
-   without `-nostr` given a ten-digit code uses its six routing digits.
+   that does not signal over Nostr, given a ten-digit code, uses its six routing
+   digits.
 
 **Known limits:** remotekit is pinned at the merge of barahn/remotekit#107
 (a pseudo-version past `v0.6.0`, which predates `pake`) until the next
