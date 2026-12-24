@@ -1,6 +1,6 @@
 name: Bug report
 description: Report a defect or unexpected behaviour in Chirp
-title: "[Bug]: "
+title: "bug: "
 labels: ["bug"]
 body:
   - type: markdown
