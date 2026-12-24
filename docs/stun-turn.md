@@ -103,8 +103,21 @@ denied-peer-ip=100.64.0.0-100.127.255.255
 denied-peer-ip=169.254.0.0-169.254.255.255
 denied-peer-ip=172.16.0.0-172.31.255.255
 denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=192.0.0.0-192.0.0.255
+denied-peer-ip=198.18.0.0-198.19.255.255
+denied-peer-ip=240.0.0.0-255.255.255.255
 denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
 denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=::ffff:0:0-::ffff:ffff:ffff
+denied-peer-ip=64:ff9b::-64:ff9b::ffff:ffff
+
+# WebRTC relays over UDP.
+no-tcp-relay
+
+# Answer STUN with what WebRTC uses and nothing more.
+no-rfc5780
+no-stun-backward-compatibility
+no-software-attribute
 
 # Bound what one credential, and the whole server, can use (0 = unlimited).
 # Example values: size them to your users and your bandwidth.
@@ -112,6 +125,11 @@ user-quota=12
 total-quota=1200
 max-bps=3000000
 ```
+
+Load [`deploy/coturn/chirp-turn.nft`](../deploy/coturn/chirp-turn.nft) too, with
+your relay range filled in, as `deploy/coturn/install.sh` does. It covers the
+server's own addresses; do not add those to `denied-peer-ip`, which would break
+sessions whose two ends both relay through this server.
 
 Firewall: `3478/udp`, `3478/tcp`, `5349/tcp` (or `443/tcp`), and the relay
 range `49152–65535/udp`.

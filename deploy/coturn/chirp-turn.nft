@@ -1,0 +1,23 @@
+# The nftables table that goes with coturn: what coturn sends to this machine
+# is for a relay port.
+#
+# install.sh fills in the placeholders between at signs, and coturn's unit
+# loads the result before each start.
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Fabrintek Engenharia Digital Ltda
+
+table inet chirp_turn
+delete table inet chirp_turn
+table inet chirp_turn {
+	# Marked here and dropped on arrival: dropping here would fail coturn's
+	# send. notrack keeps the packet on lo.
+	chain output {
+		type filter hook output priority raw; policy accept;
+		meta skuid "turnserver" udp sport @MIN_PORT@-@MAX_PORT@ fib daddr type local udp dport != @MIN_PORT@-@MAX_PORT@ meta mark set 0x43485250 notrack
+	}
+	chain input {
+		type filter hook input priority filter; policy accept;
+		iif lo meta mark 0x43485250 counter drop
+	}
+}

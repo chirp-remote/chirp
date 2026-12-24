@@ -2,7 +2,7 @@
 #
 # Installs coturn as Chirp's STUN and TURN server on a Debian or Ubuntu machine
 # with systemd, from the turnserver.conf template in this directory, and checks
-# it answers.
+# it answers. It also installs coturn's nftables table, from chirp-turn.nft.
 #
 # The machine needs 3478/udp and 3478/tcp, and the relay range (49160-49459/udp
 # by default), reachable from the internet. Behind NAT, forward all of them to
@@ -31,6 +31,8 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMPLATE="$HERE/turnserver.conf"
+NFT_TEMPLATE="$HERE/chirp-turn.nft"
+NFT_FILE=/etc/coturn/chirp-turn.nft
 SECRET_FILE=/etc/coturn/chirp-turn.secret
 EXTERNAL_IP=""
 SESSIONS=""
@@ -57,6 +59,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root"
 [ -r "$TEMPLATE" ] || die "no template at $TEMPLATE"
+[ -r "$NFT_TEMPLATE" ] || die "no template at $NFT_TEMPLATE"
 [[ "$SESSIONS" =~ ^[1-9][0-9]*$ ]] || die "--sessions N is required: how many sessions the server may relay at once"
 MAX_BPS="$(sed -n 's/^max-bps=\([0-9][0-9]*\)$/\1/p' "$TEMPLATE")"
 [ -n "$MAX_BPS" ] || die "no max-bps in $TEMPLATE"
@@ -70,10 +73,11 @@ if [ -n "$EXTERNAL_IP" ]; then
 	[[ "$EXTERNAL_IP" =~ ^[0-9a-fA-F.:]+(/[0-9a-fA-F.:]+)?$ ]] || die "--external-ip must be PUBLIC or PUBLIC/PRIVATE"
 fi
 
-log "installing coturn"
+log "installing coturn and nftables"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq coturn >/dev/null
+apt-get install -y -qq coturn nftables >/dev/null
+id -u turnserver >/dev/null 2>&1 || die "no turnserver user: $NFT_TEMPLATE matches coturn by it"
 
 if [ ! -s "$SECRET_FILE" ]; then
 	log "creating the shared secret in $SECRET_FILE"
@@ -110,6 +114,23 @@ getent group turnserver >/dev/null && group=turnserver
 chown "root:$group" /etc/turnserver.conf.new
 chmod 0640 /etc/turnserver.conf.new
 mv /etc/turnserver.conf.new /etc/turnserver.conf
+
+# The unit loads the table before each start, so coturn does not run without it.
+log "writing coturn's nftables table to $NFT_FILE"
+nft_rules="$(<"$NFT_TEMPLATE")"
+nft_rules="${nft_rules//@MIN_PORT@/$MIN_PORT}"
+nft_rules="${nft_rules//@MAX_PORT@/$MAX_PORT}"
+install -d -m 0755 "$(dirname "$NFT_FILE")" /etc/systemd/system/coturn.service.d
+printf '%s\n' "$nft_rules" >"$NFT_FILE"
+nft --check --file "$NFT_FILE" || die "nftables does not accept $NFT_FILE"
+cat >/etc/systemd/system/coturn.service.d/chirp-turn.conf <<EOF
+[Unit]
+After=nftables.service
+
+[Service]
+ExecStartPre=+/usr/sbin/nft --file $NFT_FILE
+EOF
+systemctl daemon-reload
 
 # Older Debian packages start nothing until this is set.
 if [ -f /etc/default/coturn ]; then
