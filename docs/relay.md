@@ -205,7 +205,8 @@ API token allowed to edit the zone's DNS:
 scripts/set-relay-dns.sh --name relay.example.org --ipv4 203.0.113.10
 ```
 
-That script knows only `usechirp.app`'s zone. For any other zone, or by hand
+That script handles only `usechirp.app`, and reads the zone's ID from
+`CHIRP_DNS_ZONE`. For any other zone, or by hand
 on Cloudflare: *DNS → Records → Add record*, type `A`, the name's first label
 (`relay`), the address, and *Proxy status* switched to **DNS only** (the grey
 cloud). Leave out the `AAAA` record unless the container has a public IPv6
@@ -355,13 +356,16 @@ On the node:
 printf '\nauto vmbr1\niface vmbr1 inet manual\n\tbridge-ports none\n\tbridge-stp off\n\tbridge-fd 0\n' >> /etc/network/interfaces && ifreload -a
 ```
 
+Here 202 stands for the proxy's container and 201 for the relay's; use your
+own numbers and a range your network does not use.
+
 ```bash
-pct set 120 --net1 name=eth1,bridge=vmbr1,ip=10.10.10.9/24 && pct set 101 --net1 name=eth1,bridge=vmbr1,ip=10.10.10.8/24
+pct set 202 --net1 name=eth1,bridge=vmbr1,ip=10.0.5.3/24 && pct set 201 --net1 name=eth1,bridge=vmbr1,ip=10.0.5.2/24
 ```
 
 Then use those addresses in steps 2 and 3: `--relay
-relay.example.org=10.10.10.8:8080` on the proxy, and `--proxy 10.10.10.9
---listen 10.10.10.8:8080` on the relay. The relay's port then exists on no
+relay.example.org=10.0.5.2:8080` on the proxy, and `--proxy 10.0.5.3
+--listen 10.0.5.2:8080` on the relay. The relay's port then exists on no
 network but that bridge, and step 5 becomes optional.
 
 **5. Only the proxy reaches the relay's port.** A request from anywhere else

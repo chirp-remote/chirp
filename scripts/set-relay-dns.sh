@@ -8,6 +8,9 @@
 # CLOUDFLARE_API_TOKEN if set, otherwise asked for without echoing; it is
 # never written anywhere, and reaches curl on its standard input.
 #
+# CHIRP_DNS_ZONE must hold the zone's ID, which Cloudflare shows on the zone's
+# Overview page.
+#
 # Usage: scripts/set-relay-dns.sh --name relay.usechirp.app --ipv4 ADDRESS [--ipv6 ADDRESS]
 #
 # A record type not given is left as it is. Give --ipv6 none to delete the
@@ -17,8 +20,7 @@
 # Copyright (C) 2026 Fabrintek Engenharia Digital Ltda
 set -euo pipefail
 
-# usechirp.app's zone. A zone ID names the zone; it grants nothing.
-zone=588dc7bfe393569ce736dce02eac5795
+zone="${CHIRP_DNS_ZONE:-}"
 name=""
 ipv4=""
 ipv6=""
@@ -48,6 +50,11 @@ if [ -n "$ipv4" ] && ! [[ "$ipv4" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
 fi
 if [ -n "$ipv6" ] && [ "$ipv6" != none ] && ! [[ "$ipv6" =~ ^[0-9a-fA-F:]+$ && "$ipv6" == *:* ]]; then
 	echo "error: $ipv6 is not an IPv6 address" >&2
+	exit 1
+fi
+
+if ! [[ "$zone" =~ ^[0-9a-f]{32}$ ]]; then
+	echo "error: set CHIRP_DNS_ZONE to the zone's ID" >&2
 	exit 1
 fi
 
