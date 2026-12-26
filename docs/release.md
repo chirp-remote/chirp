@@ -41,7 +41,7 @@ passed. Until then Chirp's `go.mod` pins a commit of remotekit's `develop`.
    - their impact: breaking changes, new dependencies, migration;
    - the exact commands.
 
-   Then ask the maintainer: *"Posso criar e publicar a tag vX.Y.Z?"*
+   Then ask the maintainer: *"May I create and publish the tag vX.Y.Z?"*
    Nothing is tagged without that yes.
 2. **Check `main` at the commit to release.** It must be green in CI, and
    locally clean:
