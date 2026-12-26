@@ -31,30 +31,37 @@ not CLA acceptance, and that external pull requests are not merged yet.
 | Workflow | Runs on | Gate |
 | --- | --- | --- |
 | `ci.yml` | push and PR to `main`, tags | DCO, licence gate, build, vet, cross-compile, lint, `go test -race`, a few seconds of fuzzing per parser of untrusted input, gosec, govulncheck; separately, the relay's container image, deploy scripts and Quadlet units |
-| `codeql.yml` | push and PR, weekly — **when `CODE_SCANNING` is set** | CodeQL `security-extended` for Go |
+| `codeql.yml` | push and PR, weekly — **public repos or when `CODE_SCANNING` is set** | CodeQL `security-extended` for Go |
 | `zizmor.yml` | push and PR, weekly | `zizmor` (SARIF when `CODE_SCANNING` is set, annotations otherwise) and `actionlint` over workflows and `dependabot.yml` |
 | `secret-scan.yml` | push and PR, weekly | gitleaks over the PR commit range, or the tree and full history |
-| `dependency-review.yml` | PR — **when `CODE_SCANNING` is set** | what the PR adds: advisories at `low` and above, denied licences |
+| `dependency-review.yml` | PR — **public repos or when `CODE_SCANNING` is set** | what the PR adds: advisories at `low` and above, denied licences |
 | `scorecard.yml` | push to `main`, weekly, branch protection changes | OpenSSF Scorecard posture audit (SARIF when `CODE_SCANNING` is set, badge published for `README.md`) |
 | `release.yml` | published releases, manual dispatch | builds release binaries, checks them with `govulncheck -mode=binary`, bundles notices, signs checksums with Sigstore and attests provenance |
 | `sbom.yml` | release tags | SPDX SBOM attached to the release |
 
-### CodeQL and dependency review are gated on `CODE_SCANNING`
+### CodeQL and dependency review are gated on visibility or `CODE_SCANNING`
 
-Both jobs run only when the repository variable `CODE_SCANNING` is `true`.
-This repository is public, where both are free, and the variable is set: they
-run on every pull request and are required checks on `main`.
+Both jobs run when the repository is public (`github.event.repository.visibility == 'public'`)
+or when the repository variable `CODE_SCANNING` is `true`. Checking the
+variable alone skipped both jobs on pull requests from forks, because fork PR
+runs cannot read repository variables (#257). On fork pull requests GitHub also
+downgrades `GITHUB_TOKEN` to read-only, so `dependency-review.yml` writes its
+report to the job summary instead of commenting on the PR, and `codeql.yml`
+runs the analysis with `upload: never` rather than failing on a 403 SARIF
+upload (leaving `push` to `main` and same-repository PRs uploading to Code
+Scanning without using `pull_request_target` on untrusted code).
 
-The gate exists for private copies. On a private repository GitHub runs both
-only with GitHub Advanced Security (Code Security). That was observed, not
-assumed: while this repository was private, on barahn/chirp#1, dependency
-review failed with *"not supported on this repository ... ensure Dependency
-graph is enabled along with GitHub Advanced Security"*, and CodeQL's analysis
-completed but the job ended in a configuration error. The CodeQL licence also
-permits analysing private code only under that entitlement, so this is not a
-gate to force through. On such a copy leave the variable unset, or set it once
-Code Security is enabled. Until then each run carries a warning saying the gate
-is off, so its absence is visible rather than quietly green.
+The `CODE_SCANNING` gate remains for private copies. On a private repository
+GitHub runs both only with GitHub Advanced Security (Code Security). That was
+observed, not assumed: while this repository was private, on barahn/chirp#1,
+dependency review failed with *"not supported on this repository ... ensure
+Dependency graph is enabled along with GitHub Advanced Security"*, and
+CodeQL's analysis completed but the job ended in a configuration error. The
+CodeQL licence also permits analysing private code only under that entitlement,
+so this is not a gate to force through. On such a copy leave the variable
+unset, or set it once Code Security is enabled. Until then each run carries a
+warning saying the gate is off, so its absence is visible rather than quietly
+green.
 
 Note the interaction with required checks: a skipped job **counts as passing**.
 Where `CODE_SCANNING` is not set, marking `Analyze (Go)` or
