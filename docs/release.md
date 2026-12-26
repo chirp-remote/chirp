@@ -201,26 +201,6 @@ This is the plan, in order. barahn/chirp#69 tracks what is done.
   attestations ([Checking a download](#checking-a-download)). Vendors can use
   them to check where a binary came from.
 
-**At no cost, if accepted:** SignPath Foundation signs open-source projects
-for free. Its published conditions exclude commercial dual licensing, which
-Chirp has ([LICENSING.md](../LICENSING.md)), so this needs asking them
-directly. If accepted, Windows would show SignPath Foundation as the
-publisher, not Fabrintek.
-
-**When there is a budget:**
-
-- **Windows:** Authenticode through Azure Artifact Signing, the cheapest
-  managed option, with a monthly plan. Fabrintek's eligibility has to be
-  confirmed. The alternative is an OV certificate on a hardware token.
-  Reputation then builds up on the certificate across releases.
-- **macOS:** the Apple Developer Program as an organization, at US$ 99 a
-  year with a free D-U-N-S number, for Developer ID and notarization in the
-  release workflow. There is no free route: Apple waives the fee only for
-  non-profits, schools and governments.
-  - **The switch:** moving from the self-signed certificate to Developer ID
-    changes the app's identity, so users grant Screen Recording and
-    Accessibility once more. That release's notes must say so.
-
 ### Channels
 
 GitHub Releases is the source of every binary. Asset names carry no version,
@@ -247,9 +227,7 @@ scammers abuse it. iOS cannot be controlled at all.
 - **Android first.** Fyne builds for Android, pion runs there, and
   remotekit's VP8 decoder is pure Go. It ships through F-Droid and Google
   Play.
-- **iOS later.** The App Store cannot carry AGPL code, so Fabrintek, as sole
-  copyright holder, would publish it there under the commercial licence. The
-  source stays AGPL.
+- **iOS later.**
 - **No web helper.** In a browser, the PAKE would run in JavaScript the
   server sends, and a compromised server could swap it. That breaks
   decision 5.
