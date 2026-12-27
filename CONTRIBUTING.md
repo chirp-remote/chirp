@@ -95,6 +95,10 @@ Branch from `main` and open pull requests against `main`. The full model, and th
 branch protection it assumes, is in [docs/branching.md](docs/branching.md) and
 [docs/devsecops.md](docs/devsecops.md).
 
+## Language
+
+Code, comments, docs, commits, issues and pull requests are written in English.
+
 ## Issue and pull request titles
 
 Every title follows `type(scope): description`. The scope is optional, in lower
